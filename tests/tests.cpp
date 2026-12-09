@@ -590,12 +590,14 @@ TEST(macro_library_lists_switches_and_adds_files) {
 
     put(lib.folder(0) / "Bad.txt", "press nosuchkey");
     put(lib.folder(0) / "Script.ahk", "#Requires AutoHotkey v2.0\nF1::Send \"x\"\n");
+    put(lib.folder(0) / "Noted.ahk", "#Requires AutoHotkey v2.0\r\n;\r\n  ;; Right-click also parries.  \r\nRButton::f\r\n; later note\r\n");
     put(lib.folder(0) / "notes.md", "not a macro");
     auto all = lib.list(0);
-    CHECK(all.size() == 2);
+    CHECK(all.size() == 3);
     for (const auto& e : all) {
         if (e.name == "Bad") CHECK(e.broken && e.about.starts_with("Line 1"));
-        if (e.name == "Script") CHECK(e.ahk && e.v2 && !e.broken);
+        if (e.name == "Script") CHECK(e.ahk && e.v2 && !e.broken && e.about == "AutoHotkey v2 script");
+        if (e.name == "Noted") CHECK(e.ahk && e.v2 && e.about == "Right-click also parries.");
     }
     put(dir.path / "tool.exe", "MZ");
     CHECK(!lib.add_copy(0, dir.path / "tool.exe").ok());

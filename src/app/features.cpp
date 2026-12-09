@@ -288,21 +288,49 @@ void App::macro_click(const shell::MacroClick& c) {
     scan_macros();
 }
 
-// Called when you join a game: that game's macros and the every-game ones, each on its own thread.
+// Called when you join a place: the every-game macros, and the macros filed under any place of the same game.
+// Games like Deepwoken move you through many places, so a game's macros live under any one of its places.
 void App::start_macros(std::int64_t place_id) {
-    if (place_id == macro_place_) return;  // same game, already running
+    if (place_id == macro_place_) return;  // same place, already running
     stop_macros();
     macro_place_ = place_id;
     if (!platform::macros_allowed()) return;
-    for (const std::int64_t where : {std::int64_t(0), place_id}) {
-        if (where == 0 && place_id == 0) continue;
-        for (const auto& e : macro_library_.list(where)) {
-            if (!e.enabled || e.broken) continue;
-            if (e.ahk) {
-                if (auto r = platform::run_autohotkey(e.file, e.v2); r) scripts_.push_back(r.value());
-            } else if (auto script = macros::parse(read_file(e.file)); script) {
-                runners_.push_back(std::make_unique<macros::Runner>(std::move(script.value()), platform::roblox_input()));
-            }
+    run_macro_folder(0);
+    if (place_id == 0) return;
+    run_macro_folder(place_id);
+    std::vector<std::int64_t> others;
+    for (const auto id : macro_library_.places())
+        if (id != place_id) others.push_back(id);
+    if (others.empty()) return;
+    // shortcut: a lookup that fails (offline, rate limit) isn't retried until the next place you join.
+    background([this, run = macro_run_, place_id, others, known = universes_] {
+        std::unordered_map<std::int64_t, std::int64_t> found;
+        const auto universe = [&](std::int64_t id) {
+            if (const auto it = known.find(id); it != known.end()) return it->second;
+            const auto u = look_up_universe(id);
+            if (u) found[id] = u;
+            return u;
+        };
+        std::vector<std::int64_t> same;
+        if (const auto mine = universe(place_id))
+            for (const auto id : others)
+                if (universe(id) == mine) same.push_back(id);
+        on_ui([this, run, found, same] {
+            universes_.insert(found.begin(), found.end());
+            if (run != macro_run_) return;  // you left that place, or Roblox closed
+            for (const auto id : same) run_macro_folder(id);
+        });
+    });
+}
+
+// Starts the switched-on macros in one folder (0: every game), each on its own thread.
+void App::run_macro_folder(std::int64_t where) {
+    for (const auto& e : macro_library_.list(where)) {
+        if (!e.enabled || e.broken) continue;
+        if (e.ahk) {
+            if (auto r = platform::run_autohotkey(e.file, e.v2); r) scripts_.push_back(r.value());
+        } else if (auto script = macros::parse(read_file(e.file)); script) {
+            runners_.push_back(std::make_unique<macros::Runner>(std::move(script.value()), platform::roblox_input()));
         }
     }
 }
@@ -311,6 +339,7 @@ void App::stop_macros() {
     runners_.clear();  // each stops and lets go of its keys
     scripts_.clear();  // closing the job ends the AutoHotkey script
     macro_place_ = 0;
+    ++macro_run_;
 }
 
 // ---------- NVIDIA ----------

@@ -28,6 +28,27 @@ std::string read_start(const fs::path& p, std::size_t limit) {
 
 fs::path utf8_path(const std::string& s) { return fs::path(std::u8string(s.begin(), s.end())); }
 
+// What an AutoHotkey script says it does: the text of its first ; comment line.
+std::string first_note(const std::string& head) {
+    for (std::size_t at = 0; at < head.size();) {
+        auto end = head.find('\n', at);
+        if (end == std::string::npos) end = head.size();
+        std::string line = head.substr(at, end - at);
+        at = end + 1;
+        while (!line.empty() && std::isspace(static_cast<unsigned char>(line.back()))) line.pop_back();
+        const auto start = line.find_first_not_of(" \t");
+        if (start == std::string::npos || line[start] != ';') continue;
+        const auto text = line.find_first_not_of("; \t", start);
+        if (text == std::string::npos) continue;  // an empty note
+        line.erase(0, text);
+        std::size_t cut = std::min<std::size_t>(line.size(), 200);
+        while (cut > 0 && cut < line.size() && (static_cast<unsigned char>(line[cut]) & 0xC0) == 0x80) --cut;  // whole UTF-8 letters
+        line.resize(cut);
+        return line;
+    }
+    return {};
+}
+
 bool write_all(const fs::path& p, const std::string& text) {
     std::ofstream out(p, std::ios::binary | std::ios::trunc);
     out << text;
@@ -84,8 +105,10 @@ std::vector<Entry> Library::list(std::int64_t place_id) const {
         m.ahk = ext == ".ahk";
         m.enabled = !off.contains(key(e.path()));
         if (m.ahk) {
-            m.v2 = lower(read_start(e.path(), 4096)).find("#requires autohotkey v2") != std::string::npos;
-            m.about = m.v2 ? "AutoHotkey v2 script" : "AutoHotkey v1 script";
+            const auto head = read_start(e.path(), 4096);
+            m.v2 = lower(head).find("#requires autohotkey v2") != std::string::npos;
+            m.about = first_note(head);
+            if (m.about.empty()) m.about = m.v2 ? "AutoHotkey v2 script" : "AutoHotkey v1 script";
         } else if (fs::file_size(e.path(), ec) > 256 * 1024) {
             m.broken = true;
             m.about = "This file is too big to be a macro.";

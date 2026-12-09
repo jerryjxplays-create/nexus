@@ -50,11 +50,9 @@ std::string plural(std::size_t n, const char* word) { return std::to_string(n) +
 
 // Two public Roblox endpoints: place -> universe, then universe -> game name.
 std::string look_up_game_name(std::int64_t place_id) {
-    auto universe = platform::https_get("apis.roblox.com", "/universes/v1/places/" + std::to_string(place_id) + "/universe");
-    if (!universe) return {};
-    const auto universe_id = core::json_int_field(universe.value(), "universeId");
+    const auto universe_id = look_up_universe(place_id);
     if (!universe_id) return {};
-    auto games = platform::https_get("games.roblox.com", "/v1/games?universeIds=" + std::to_string(*universe_id));
+    auto games = platform::https_get("games.roblox.com", "/v1/games?universeIds=" + std::to_string(universe_id));
     if (!games) return {};
     const auto data = games.value().find("\"data\"");
     if (data == std::string::npos) return {};
@@ -78,6 +76,11 @@ const std::vector<flags::Preset>& presets_on(shell::Page p) {
 }
 
 }  // namespace
+
+std::int64_t look_up_universe(std::int64_t place_id) {
+    const auto r = platform::https_get("apis.roblox.com", "/universes/v1/places/" + std::to_string(place_id) + "/universe");
+    return r ? core::json_int_field(r.value(), "universeId").value_or(0) : 0;
+}
 
 App::App(WindowHost& window, std::string link) : window_(window), data_(platform::data_dir()), macro_library_(data_ / "Macros") {
     // shortcut: no loadout or flag catalog files yet; the player's FastFlags come with each Launch.

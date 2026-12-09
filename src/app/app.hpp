@@ -29,6 +29,9 @@
 
 namespace nexus::app {
 
+// The game (universe) a place belongs to, from Roblox's public API; 0 when it can't say. Blocks: workers only.
+std::int64_t look_up_universe(std::int64_t place_id);
+
 struct Size {
     int width = 0, height = 0;
 };
@@ -101,6 +104,7 @@ private:
     void scan_macros();
     void macro_click(const shell::MacroClick& c);
     void start_macros(std::int64_t place_id);
+    void run_macro_folder(std::int64_t where);
     void stop_macros();
     void read_nvidia();
     void write_nvidia(std::vector<std::pair<std::uint32_t, std::optional<std::uint32_t>>> changes);
@@ -177,7 +181,9 @@ private:
     std::vector<MacroFolder> macro_folders_;
     std::vector<std::unique_ptr<macros::Runner>> runners_;
     std::vector<std::shared_ptr<void>> scripts_;  // AutoHotkey scripts running
-    std::int64_t macro_place_ = 0;  // the game you're in, while Roblox runs
+    std::int64_t macro_place_ = 0;  // the place you're in, while Roblox runs
+    int macro_run_ = 0;              // changes whenever macros stop, so a late lookup can't start old ones
+    std::unordered_map<std::int64_t, std::int64_t> universes_;  // place id -> its game (universe) id
     bool macros_allowed_ = true;
 
     // NVIDIA
