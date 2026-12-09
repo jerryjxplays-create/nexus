@@ -9,16 +9,32 @@ A launcher for Roblox, for Windows and Mac. Nexus isn't made by Roblox Corporati
 
 ## Getting the app
 
-Every push builds Nexus on GitHub: open the **Actions** tab, pick the latest run, and download **Nexus-Windows** under *Artifacts*.
+Every push builds Nexus on GitHub: open the **Actions** tab, pick the latest run, and download **Nexus-Windows** or **Nexus-Mac** under *Artifacts*.
+
+On a Mac (macOS 11 or newer, Apple silicon or Intel):
+
+1. Unzip the download, then unzip `Nexus-Mac.zip` inside it, and drag **Nexus** into Applications.
+2. Nexus isn't signed by an Apple developer account, so the first time macOS won't open it: try once, then go to System Settings, Privacy & Security, and click **Open Anyway**.
+3. Macros need two permissions, which Nexus asks for the first time it needs them: Accessibility and Input Monitoring (System Settings, Privacy & Security). AutoHotkey scripts run on Windows only; Nexus `.txt` macros work on both.
+
+On a Mac, NVIDIA settings, Preset Mods and Shortcuts are Windows-only, and Roblox updates itself.
 
 ## Building it yourself
 
-Windows, with Visual Studio 2022 (C++ workload) and CMake 3.24 or newer:
+Windows, with Visual Studio 2022 or newer (C++ workload) and CMake 3.24 or newer:
 
 ```
 cmake -S . -B build -A x64
 cmake --build build --config Release
 build\Release\nexus_tests.exe
+```
+
+Mac, with Xcode's command line tools and CMake:
+
+```
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --parallel
+build/nexus_tests
 ```
 
 `packaging/make_icons.ps1` remakes every icon from `packaging/logo.webp`.

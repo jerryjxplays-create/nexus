@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleName</key>
+  <string>Nexus</string>
+  <key>CFBundleDisplayName</key>
+  <string>Nexus</string>
+  <key>CFBundleIdentifier</key>
+  <string>app.nexus.launcher</string>
+  <key>CFBundleExecutable</key>
+  <string>Nexus</string>
+  <key>CFBundlePackageType</key>
+  <string>APPL</string>
+  <key>CFBundleShortVersionString</key>
+  <string>0.2</string>
+  <key>CFBundleVersion</key>
+  <string>0.2</string>
+  <key>CFBundleIconFile</key>
+  <string>Nexus</string>
+  <key>LSMinimumSystemVersion</key>
+  <string>11.0</string>
+  <key>LSApplicationCategoryType</key>
+  <string>public.app-category.games</string>
+  <key>NSHighResolutionCapable</key>
+  <true/>
+  <key>NSPrincipalClass</key>
+  <string>NSApplication</string>
+  <!-- Nexus can open Play buttons, but only takes them when you press Use Nexus (Alternate: never by itself). -->
+  <key>CFBundleURLTypes</key>
+  <array>
+    <dict>
+      <key>CFBundleURLName</key>
+      <string>Roblox Play buttons</string>
+      <key>CFBundleURLSchemes</key>
+      <array>
+        <string>roblox-player</string>
+        <string>roblox</string>
+      </array>
+      <key>LSHandlerRank</key>
+      <string>Alternate</string>
+    </dict>
+  </array>
+</dict>
+</plist>

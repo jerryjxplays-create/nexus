@@ -1,8 +1,18 @@
 cmake_minimum_required(VERSION 3.24)
+if(CMAKE_HOST_APPLE)
+  # One Nexus.app for Apple silicon and Intel Macs, from macOS 11 on.
+  set(CMAKE_OSX_DEPLOYMENT_TARGET 11.0 CACHE STRING "Oldest macOS Nexus runs on")
+  set(CMAKE_OSX_ARCHITECTURES "arm64;x86_64" CACHE STRING "Macs Nexus runs on")
+endif()
 project(nexus LANGUAGES CXX)
+if(APPLE)
+  enable_language(OBJCXX)  # the Mac window and OS code (.mm files)
+endif()
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_OBJCXX_STANDARD 20)
+set(CMAKE_OBJCXX_STANDARD_REQUIRED ON)
 # Static runtime: nexus.exe runs on a clean PC without the VC++ redistributable.
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 
@@ -53,8 +63,23 @@ foreach(t nexus_core nexus_flags nexus_loadouts nexus_launch nexus_features)
   nexus_warnings(${t})
 endforeach()
 
+# The window, on Windows and Macs: Dear ImGui 1.91.9 (MIT), vendored as upstream intends (just its source files),
+# plus each OS's backend below. The shell (component kit and screens) is the only code that includes ImGui.
+if(WIN32 OR APPLE)
+  set(IMGUI_DIR ${CMAKE_CURRENT_SOURCE_DIR}/third_party/imgui)
+  add_library(imgui ${IMGUI_DIR}/imgui.cpp ${IMGUI_DIR}/imgui_draw.cpp ${IMGUI_DIR}/imgui_tables.cpp ${IMGUI_DIR}/imgui_widgets.cpp)
+  target_include_directories(imgui PUBLIC ${IMGUI_DIR} ${IMGUI_DIR}/backends)
+  target_compile_definitions(imgui PUBLIC IMGUI_DISABLE_OBSOLETE_FUNCTIONS)
+
+  add_library(nexus_shell src/shell/ui/kit.cpp src/shell/screens/home.cpp src/shell/screens/settings.cpp src/shell/screens/launch.cpp)
+  target_link_libraries(nexus_shell PUBLIC nexus_core imgui)
+  nexus_warnings(nexus_shell)
+endif()
+
 if(WIN32)
   enable_language(RC)
+  target_sources(imgui PRIVATE ${IMGUI_DIR}/backends/imgui_impl_win32.cpp ${IMGUI_DIR}/backends/imgui_impl_dx11.cpp)
+  target_link_libraries(imgui PUBLIC d3d11 dxgi d3dcompiler dwmapi)
 
   add_library(nexus_platform_win32
     src/platform/win32/client_host_win32.cpp src/platform/win32/os_win32.cpp
@@ -64,23 +89,37 @@ if(WIN32)
   target_link_libraries(nexus_platform_win32 PUBLIC nexus_core winhttp advapi32 ole32 shell32 uuid windowscodecs winmm)
   nexus_warnings(nexus_platform_win32)
 
-  # Dear ImGui 1.91.9 (MIT), vendored as upstream intends: just its source files.
-  set(IMGUI_DIR ${CMAKE_CURRENT_SOURCE_DIR}/third_party/imgui)
-  add_library(imgui
-    ${IMGUI_DIR}/imgui.cpp ${IMGUI_DIR}/imgui_draw.cpp ${IMGUI_DIR}/imgui_tables.cpp ${IMGUI_DIR}/imgui_widgets.cpp
-    ${IMGUI_DIR}/backends/imgui_impl_win32.cpp ${IMGUI_DIR}/backends/imgui_impl_dx11.cpp)
-  target_include_directories(imgui PUBLIC ${IMGUI_DIR} ${IMGUI_DIR}/backends)
-  target_compile_definitions(imgui PUBLIC IMGUI_DISABLE_OBSOLETE_FUNCTIONS)
-  target_link_libraries(imgui PUBLIC d3d11 dxgi d3dcompiler dwmapi)
-
-  # The shell: component kit and screens. Only the kit includes ImGui.
-  add_library(nexus_shell src/shell/ui/kit.cpp src/shell/screens/home.cpp src/shell/screens/settings.cpp src/shell/screens/launch.cpp)
-  target_link_libraries(nexus_shell PUBLIC nexus_core imgui)
-  nexus_warnings(nexus_shell)
-
   add_executable(nexus WIN32 src/app/main.cpp src/app/app.cpp src/app/features.cpp packaging/windows/nexus.rc)
   target_include_directories(nexus PRIVATE packaging/windows ${CMAKE_CURRENT_BINARY_DIR}/generated)
   target_link_libraries(nexus PRIVATE nexus_shell nexus_platform_win32 nexus_flags nexus_loadouts nexus_launch nexus_features)
+  nexus_warnings(nexus)
+elseif(APPLE)
+  # The Objective-C++ (ImGui's Mac backends and ours) counts references with ARC.
+  set(objc_arc $<$<COMPILE_LANGUAGE:OBJCXX>:-fobjc-arc>)
+  target_sources(imgui PRIVATE ${IMGUI_DIR}/backends/imgui_impl_osx.mm ${IMGUI_DIR}/backends/imgui_impl_metal.mm)
+  target_compile_options(imgui PRIVATE ${objc_arc})
+  target_link_libraries(imgui PUBLIC "-framework Cocoa" "-framework Metal" "-framework MetalKit" "-framework QuartzCore"
+    "-framework GameController" "-framework Carbon")
+
+  add_library(nexus_platform_mac src/platform/mac/client_host_mac.mm src/platform/mac/os_mac.mm src/platform/mac/input_mac.mm)
+  target_compile_options(nexus_platform_mac PRIVATE ${objc_arc})
+  target_link_libraries(nexus_platform_mac PUBLIC nexus_core "-framework AppKit" "-framework ApplicationServices"
+    "-framework CoreServices" "-framework ImageIO" "-framework UniformTypeIdentifiers" "-framework Carbon")
+  nexus_warnings(nexus_platform_mac)
+
+  # Nexus.icns from packaging/mac/nexus-1024.png, made with the build Mac's own sips and iconutil.
+  set(NEXUS_ICNS ${CMAKE_CURRENT_BINARY_DIR}/Nexus.icns)
+  add_custom_command(OUTPUT ${NEXUS_ICNS}
+    COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/packaging/mac/make_icns.sh ${CMAKE_CURRENT_SOURCE_DIR}/packaging/mac/nexus-1024.png ${NEXUS_ICNS}
+    DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/packaging/mac/nexus-1024.png ${CMAKE_CURRENT_SOURCE_DIR}/packaging/mac/make_icns.sh
+    VERBATIM)
+  set_source_files_properties(${NEXUS_ICNS} PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
+
+  add_executable(nexus MACOSX_BUNDLE src/app/main_mac.mm src/app/app.cpp src/app/features.cpp ${NEXUS_ICNS})
+  set_target_properties(nexus PROPERTIES OUTPUT_NAME Nexus MACOSX_BUNDLE_INFO_PLIST ${CMAKE_CURRENT_SOURCE_DIR}/packaging/mac/Info.plist.in)
+  target_compile_options(nexus PRIVATE ${objc_arc})
+  target_include_directories(nexus PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated)
+  target_link_libraries(nexus PRIVATE nexus_shell nexus_platform_mac nexus_flags nexus_loadouts nexus_launch nexus_features)
   nexus_warnings(nexus)
 endif()
 

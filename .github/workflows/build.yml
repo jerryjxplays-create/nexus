@@ -10,6 +10,11 @@ on:
 permissions:
   contents: read
 
+# A newer push stops the older run: Mac minutes count ten times against the free allowance.
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
 defaults:
   run:
     shell: bash
@@ -43,9 +48,17 @@ jobs:
       contents: write  # only for .github/share-log.sh
     steps:
       - uses: actions/checkout@v7
+      # Signed ad hoc (no Apple developer account), so macOS asks once before the first start; zipped with ditto,
+      # which keeps the app's permissions and links.
       - name: Build and test
         run: |
-          { cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build --parallel && build/nexus_tests; } 2>&1 | tee ci.log
+          { cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build --parallel && build/nexus_tests \
+            && codesign --force --deep --sign - build/Nexus.app && ditto -c -k --keepParent build/Nexus.app Nexus-Mac.zip; } 2>&1 | tee ci.log
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Nexus-Mac
+          path: Nexus-Mac.zip
+          if-no-files-found: error
       - name: Share the log
         if: always()
         run: bash .github/share-log.sh ci-log-mac "${{ job.status }}"

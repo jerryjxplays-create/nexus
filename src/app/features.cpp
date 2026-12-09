@@ -680,7 +680,9 @@ void App::fill_feature_views(shell::SettingsView& v) {
             break;
         }
         case Page::Macros:
-            if (!macros_allowed_) v.macro_note = "Macros need Accessibility access: System Settings, Privacy & Security, Accessibility, then turn on Nexus.";
+            if (!macros_allowed_)
+                v.macro_note = "Macros need two Mac permissions: System Settings, Privacy & Security, then turn on Nexus under "
+                               "Accessibility and under Input Monitoring.";
             for (const auto& f : macro_folders_) {
                 shell::MacroGroup g{f.title, f.place_id ? "Place " + std::to_string(f.place_id) : "Runs in every game", {}};
                 for (const auto& e : f.entries) g.items.push_back({e.name, e.about, e.broken, e.enabled ? 1 : 0});
