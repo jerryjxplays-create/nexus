@@ -3,26 +3,51 @@ name: Build
 
 on:
   push:
+    branches-ignore: ['ci-log-*']
   pull_request:
   workflow_dispatch:
 
 permissions:
   contents: read
 
+defaults:
+  run:
+    shell: bash
+
 jobs:
   windows:
     name: Windows (nexus.exe)
     runs-on: windows-latest
+    permissions:
+      contents: write  # only for .github/share-log.sh
     steps:
       - uses: actions/checkout@v7
-      - name: Configure
-        run: cmake -S . -B build -A x64
-      - name: Build
-        run: cmake --build build --config Release --parallel
-      - name: Test
-        run: build\Release\nexus_tests.exe
+      - name: Build and test
+        run: |
+          { cmake -S . -B build -A x64 && cmake --build build --config Release --parallel && build/Release/nexus_tests.exe; } 2>&1 | tee ci.log
       - uses: actions/upload-artifact@v7
         with:
           name: Nexus-Windows
           path: build/Release/nexus.exe
           if-no-files-found: error
+      - name: Share the log
+        if: always()
+        run: bash .github/share-log.sh ci-log-windows "${{ job.status }}"
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  mac:
+    name: Mac (Nexus.app)
+    runs-on: macos-latest
+    permissions:
+      contents: write  # only for .github/share-log.sh
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build and test
+        run: |
+          { cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build --parallel && build/nexus_tests; } 2>&1 | tee ci.log
+      - name: Share the log
+        if: always()
+        run: bash .github/share-log.sh ci-log-mac "${{ job.status }}"
+        env:
+          GH_TOKEN: ${{ github.token }}
