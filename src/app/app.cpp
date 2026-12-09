@@ -309,7 +309,11 @@ shell::HomeView App::home_view() {
         v.note = "Roblox isn't installed yet. Get it from roblox.com.";
         v.note_is_error = true;
     } else if (status_.checked && status_.error.empty() && status_.installed != status_.latest) {
+#ifdef _WIN32
         v.note = "Roblox has an update that Nexus can't install yet.";
+#else
+        v.note = "Roblox will update itself when it starts.";
+#endif
     }
     return v;
 }

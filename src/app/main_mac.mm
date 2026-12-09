@@ -288,7 +288,7 @@ std::unique_ptr<MacWindow> g_host;
 int main() {
     @autoreleasepool {
         NSApplication* app = [NSApplication sharedApplication];
-        app.activationPolicy = NSApplicationActivationPolicyRegular;
+        [app setActivationPolicy:NSApplicationActivationPolicyRegular];  // its setter returns BOOL, so no dot syntax
         NexusDelegate* delegate = [[NexusDelegate alloc] init];
         app.delegate = delegate;
 

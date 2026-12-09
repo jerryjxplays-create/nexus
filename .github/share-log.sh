@@ -9,5 +9,5 @@ cp ci.log ../ci-log/ 2>/dev/null || echo "no log" > ../ci-log/ci.log
 cd ../ci-log
 git init -q
 git add ci.log
-git -c user.name=ci -c user.email=ci@localhost commit -qm "$status $GITHUB_SHA"
+git -c user.name=ci -c user.email=ci@localhost commit -q --allow-empty -m "$status $GITHUB_SHA"
 git push -fq "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY.git" "HEAD:refs/heads/$branch"

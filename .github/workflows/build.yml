@@ -23,6 +23,7 @@ jobs:
   windows:
     name: Windows (nexus.exe)
     runs-on: windows-latest
+    timeout-minutes: 30  # a stuck job stops instead of using up the month's minutes
     permissions:
       contents: write  # only for .github/share-log.sh
     steps:
@@ -44,15 +45,20 @@ jobs:
   mac:
     name: Mac (Nexus.app)
     runs-on: macos-latest
+    timeout-minutes: 30
     permissions:
       contents: write  # only for .github/share-log.sh
     steps:
       - uses: actions/checkout@v7
+      - name: Say it started  # shortcut: tells a waiting Mac job from a running one; goes with share-log.sh
+        run: bash .github/share-log.sh ci-log-mac started
+        env:
+          GH_TOKEN: ${{ github.token }}
       # Signed ad hoc (no Apple developer account), so macOS asks once before the first start; zipped with ditto,
       # which keeps the app's permissions and links.
       - name: Build and test
         run: |
-          { cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build --parallel && build/nexus_tests \
+          { cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build --parallel 4 && build/nexus_tests \
             && codesign --force --deep --sign - build/Nexus.app && ditto -c -k --keepParent build/Nexus.app Nexus-Mac.zip; } 2>&1 | tee ci.log
       - uses: actions/upload-artifact@v7
         with:
