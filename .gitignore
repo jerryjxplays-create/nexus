@@ -1,0 +1,10 @@
+# Build output: GitHub Actions builds the apps (see .github/workflows/build.yml)
+/build/
+/out/
+/dist/
+.vs/
+.vscode/
+.idea/
+CMakeUserPresets.json
+*.user
+.DS_Store

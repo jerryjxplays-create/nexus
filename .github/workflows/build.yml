@@ -1,0 +1,28 @@
+# Builds Nexus on every push. Download the apps from the run's page on GitHub, under Artifacts.
+name: Build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    name: Windows (nexus.exe)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Configure
+        run: cmake -S . -B build -A x64
+      - name: Build
+        run: cmake --build build --config Release --parallel
+      - name: Test
+        run: build\Release\nexus_tests.exe
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Nexus-Windows
+          path: build/Release/nexus.exe
+          if-no-files-found: error
