@@ -24,6 +24,10 @@ On a Mac (macOS 11 or newer, Apple silicon or Intel):
 
 On a Mac, NVIDIA settings, Preset Mods and Shortcuts are Windows-only, and Roblox updates itself.
 
+On Windows, open `nexus.exe` (if Windows says it protected your PC: **More info**, then **Run anyway**). Once you add a Nexus shortcut or let Nexus open Roblox's Play buttons, Nexus keeps its own copy in `%LOCALAPPDATA%\Nexus`, and that copy keeps itself up to date: when there's a newer build, it downloads it while you use Nexus and switches to it the next time you open Nexus.
+
+If your antivirus (Avast, for example) sandboxes or warns about Nexus: Nexus is new and isn't signed (signing costs money every year), so antivirus apps don't know it yet. Telling yours to trust `%LOCALAPPDATA%\Nexus\nexus.exe` stops that, updates included.
+
 ## Building it yourself
 
 Only for changing Nexus's code: you don't need this to use Nexus. The commands run in a copy of this repo, with these tools installed.

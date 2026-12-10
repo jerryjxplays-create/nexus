@@ -28,6 +28,7 @@
 #include "modules/macros/macro.hpp"
 #include "modules/tweaks/basic_settings.hpp"
 #include "modules/tweaks/tweaks.hpp"
+#include "modules/update/update.hpp"
 #include "platform/fake/fake_client_host.hpp"
 #include "shell/ui/lotus.hpp"
 
@@ -731,6 +732,26 @@ TEST(shrink_averages_without_darkening_edges) {
     platform::Image grey{3, 3, std::vector<unsigned char>(36, 100)};
     const auto g = app::shrink(grey, 2);
     CHECK(g.width == 2 && g.rgba[0] == 100 && g.rgba[3] == 100 && g.rgba[15] == 100);
+}
+
+TEST(update_reads_the_release_and_swaps_the_program_in) {
+    // Shaped like GitHub's answer about the release tagged "latest" (December 2026), trimmed.
+    const std::string release = R"j({"name": "Nexus (newest build)", "target_commitish": "7a5b3366e8227d2c9c388ece8828e288811be745", )j"
+                                R"("assets": [{"name": "Nexus-Mac.zip", "uploader": {"login": "github-actions[bot]"}, "size": 2019543}, )"
+                                R"({"name": "nexus.exe", "uploader": {"login": "github-actions[bot]"}, "size": 1610752}]})";
+    const auto r = update::parse_release(release);
+    CHECK(r && r->commit == "7a5b3366e8227d2c9c388ece8828e288811be745" && r->exe_size == 1610752);
+    CHECK(!update::parse_release(R"({"target_commitish": "main", "assets": [{"name": "nexus.exe", "size": 5}]})"));
+    CHECK(!update::parse_release(R"({"target_commitish": "7a5b3366e8227d2c9c388ece8828e288811be745", "assets": []})"));
+    CHECK(!update::parse_release("Not Found"));
+
+    TempDir dir;
+    const auto exe = dir.path / "nexus.exe";
+    put(exe, "first");
+    CHECK(update::replace_program(exe, "second").ok());
+    CHECK(slurp(exe) == "second" && slurp(dir.path / "nexus.exe.old") == "first");
+    CHECK(update::replace_program(exe, "third").ok());  // the first one goes now
+    CHECK(slurp(exe) == "third" && slurp(dir.path / "nexus.exe.old") == "second" && !fs::exists(dir.path / "nexus.exe.new"));
 }
 
 int main() {

@@ -179,7 +179,7 @@ core::Result<void> move_to_trash(const fs::path& p) {
     }
 }
 
-void update_installed_copy() {}  // the app in Applications is the only copy
+std::optional<fs::path> running_installed_copy() { return std::nullopt; }  // the app in Applications is updated by downloading it again
 
 LinkStatus link_status() {
     @autoreleasepool {

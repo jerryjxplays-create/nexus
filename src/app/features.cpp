@@ -11,6 +11,7 @@
 #include "app/image_util.hpp"
 #include "modules/tweaks/basic_settings.hpp"
 #include "modules/tweaks/tweaks.hpp"
+#include "modules/update/update.hpp"
 #include "shell/ui/kit.hpp"
 
 namespace nexus::app {
@@ -738,6 +739,23 @@ void App::fill_feature_views(shell::SettingsView& v) {
         }
         default: break;
     }
+}
+
+// ---------- keeping Nexus up to date ----------
+
+void App::check_for_update() {
+    const auto installed = platform::running_installed_copy();
+    if (!installed || std::string(NEXUS_REPO).empty()) return;  // NEXUS_REPO: CMakeLists.txt
+    background([exe = *installed] {
+        const auto answer = platform::https_get("api.github.com", "/repos/" NEXUS_REPO "/releases/tags/latest");
+        const auto latest = answer ? update::parse_release(answer.value()) : std::nullopt;
+        if (!latest || latest->commit == NEXUS_COMMIT) return;
+        // shortcut: https_get stops at 4 MB, so updates stop if nexus.exe outgrows that; raise its cap then.
+        const auto program = platform::https_get("github.com", "/" NEXUS_REPO "/releases/latest/download/nexus.exe");
+        if (!program || std::int64_t(program.value().size()) != latest->exe_size || !program.value().starts_with("MZ"))
+            return;  // cut short, or not a program
+        (void)update::replace_program(exe, program.value());  // if it fails, this version stays and tries again next start
+    });
 }
 
 }  // namespace nexus::app

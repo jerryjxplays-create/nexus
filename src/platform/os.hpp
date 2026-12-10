@@ -46,9 +46,9 @@ struct LinkStatus {
 LinkStatus link_status();
 core::Result<void> take_links();       // Play buttons open Nexus
 core::Result<void> give_back_links();  // ...and back to whatever had them before
-// Play buttons and shortcuts open an installed copy of Nexus: opening any other Nexus copies it over that one, so they
-// open the one you opened last. Does nothing before there's a copy (Windows; a Mac has only the app in Applications).
-void update_installed_copy();
+// The copy of Nexus that Play buttons and shortcuts open, when that's the one running: it keeps itself up to date
+// (app/features.cpp). Windows only: a Mac's app in Applications is updated by downloading it again.
+std::optional<std::filesystem::path> running_installed_copy();
 
 core::Result<void> start_studio();
 bool roblox_running();

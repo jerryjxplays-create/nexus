@@ -53,10 +53,11 @@ target_link_libraries(nexus_loadouts PUBLIC nexus_core)
 add_library(nexus_launch src/modules/launch/link_parser.cpp src/modules/launch/launch_module.cpp)
 target_link_libraries(nexus_launch PUBLIC nexus_core)
 
-# Features the app drives directly (no kernel module): macros, the Roblox account, mods, profiles, Roblox's settings.
+# Features the app drives directly (no kernel module): macros, the Roblox account, mods, profiles, Roblox's settings,
+# and Nexus's own updates.
 add_library(nexus_features
   src/modules/macros/macro.cpp src/modules/macros/library.cpp src/modules/account/roblox_api.cpp
-  src/modules/tweaks/basic_settings.cpp src/modules/tweaks/tweaks.cpp)
+  src/modules/tweaks/basic_settings.cpp src/modules/tweaks/tweaks.cpp src/modules/update/update.cpp)
 target_link_libraries(nexus_features PUBLIC nexus_core)
 
 # The starting screen's lotus animation: plain maths, so the tests can run it without a window.
@@ -125,6 +126,12 @@ elseif(APPLE)
   target_include_directories(nexus PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated)
   target_link_libraries(nexus PRIVATE nexus_shell nexus_platform_mac nexus_flags nexus_loadouts nexus_launch nexus_features)
   nexus_warnings(nexus)
+endif()
+
+# Builds made on GitHub know their repo and commit, so the copy of Nexus that shortcuts open can update itself from the
+# repo's download page (app/features.cpp). Builds made anywhere else leave these empty and never update.
+if(TARGET nexus)
+  target_compile_definitions(nexus PRIVATE "NEXUS_REPO=\"$ENV{GITHUB_REPOSITORY}\"" "NEXUS_COMMIT=\"$ENV{GITHUB_SHA}\"")
 endif()
 
 enable_testing()

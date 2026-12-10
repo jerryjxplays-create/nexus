@@ -94,7 +94,7 @@ App::App(WindowHost& window, std::string link) : window_(window), data_(platform
     });
     kernel_.events().subscribe<c::evt::GameJoined>([this](const c::evt::GameJoined& e) { window_.post(Msg::Joined, e.place_id); });
 
-    platform::update_installed_copy();  // so Play buttons and shortcuts open this Nexus
+    check_for_update();
     load_settings();
     apply_theme();
     // The logo, at the pixel size the starting screen draws it (the home screen's smaller one shrinks it a little).
