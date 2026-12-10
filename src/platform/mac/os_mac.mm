@@ -179,6 +179,8 @@ core::Result<void> move_to_trash(const fs::path& p) {
     }
 }
 
+void update_installed_copy() {}  // the app in Applications is the only copy
+
 LinkStatus link_status() {
     @autoreleasepool {
         NSString* owner = (__bridge_transfer NSString*)LSCopyDefaultHandlerForURLScheme(CFSTR("roblox-player"));

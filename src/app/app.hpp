@@ -140,6 +140,8 @@ private:
     Screen came_from_ = Screen::Home;  // where Close and Cancel on the starting screen go back to
     bool opened_by_link_ = false;      // a Play button opened Nexus just for this launch
     bool preview_ = false;             // the starting screen is showing from Appearance's Preview
+    // Once Roblox has started, the starting screen stays until its lotus has bloomed: when it went up, and when to go.
+    std::chrono::steady_clock::time_point launch_shown_{}, hide_at_{};
     shell::LaunchPhase phase_ = shell::LaunchPhase::Ask;
     std::string pending_link_;  // what Yes or No starts: a game link, or empty for the Roblox app
     bool with_flags_ = false;

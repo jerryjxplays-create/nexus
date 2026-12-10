@@ -23,12 +23,8 @@ LaunchActions draw_launch(const LaunchView& v) {
             break;
         }
         case LaunchPhase::Running: {
-            if (v.compact) {
-                ui::vcenter(110.0f);
-            } else {
-                ui::lotus(148.0f);  // the space under it: the status, the bar and Cancel
-                ui::space(8);
-            }
+            ui::lotus(148.0f);  // the space under it: the status, the bar and Cancel
+            ui::space(8);
             ui::centered_text(v.title, true);
             ui::space(10);
             ui::progress_bar(v.progress);

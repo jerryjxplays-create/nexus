@@ -218,7 +218,7 @@ void mods_page(const SettingsView& v, SettingsActions& a) {
 
 void appearance_page(const SettingsView& v, SettingsActions& a) {
     a.theme = ui::choice_card("Theme", "Black is white on black. White is black on white.", {"Black", "White"}, v.theme);
-    a.launch_style = ui::choice_card("Starting screen", "Standard shows a lotus that blooms while Roblox starts. Compact is a smaller window.",
+    a.launch_style = ui::choice_card("Starting screen", "A lotus blooms while Roblox starts. Compact is a smaller window, with a smaller lotus.",
                                      {"Standard", "Compact"}, v.launch_style);
     a.preview = ui::action_card("Preview", "See the starting screen without opening Roblox.", "Preview", true);
 }

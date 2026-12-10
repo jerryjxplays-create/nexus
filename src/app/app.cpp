@@ -94,6 +94,7 @@ App::App(WindowHost& window, std::string link) : window_(window), data_(platform
     });
     kernel_.events().subscribe<c::evt::GameJoined>([this](const c::evt::GameJoined& e) { window_.post(Msg::Joined, e.place_id); });
 
+    platform::update_installed_copy();  // so Play buttons and shortcuts open this Nexus
     load_settings();
     apply_theme();
     // The logo, at the pixel size the starting screen draws it (the home screen's smaller one shrinks it a little).
@@ -157,7 +158,7 @@ void App::say(std::string text, bool error) {
 Size App::min_size() const {
     switch (screen_) {
         case Screen::Settings: return {880, 660};
-        case Screen::Launch: return {compact_ ? 380 : 460, compact_ ? 200 : 420};
+        case Screen::Launch: return {compact_ ? 380 : 460, compact_ ? 330 : 420};
         default: return {380, 300};
     }
 }
@@ -167,7 +168,7 @@ void App::show(Screen s) {
     screen_ = s;  // first: min_size() answers for the new screen while the window resizes
     window_.set_title(s == Screen::Settings ? "Nexus Settings" : "Nexus");
     if (s == Screen::Settings) window_.resize_client(1060, 680);
-    else if (s == Screen::Launch) window_.resize_client(compact_ ? 420 : 520, compact_ ? 210 : 500);
+    else if (s == Screen::Launch) window_.resize_client(compact_ ? 420 : 520, compact_ ? 350 : 500);
     else window_.resize_client(440, 290);
     if (s == Screen::Settings) enter_page(page_);
 }
@@ -181,11 +182,12 @@ void App::open_link(std::string link) {
 
 void App::on_message(Msg m, std::int64_t arg) {
     switch (m) {
-        case Msg::Hide:
-            window_.hide();
+        case Msg::Hide:  // Roblox has started; the window goes once the lotus has bloomed (lotus.cpp: open at 5 s)
+            hide_at_ = launch_shown_ + std::chrono::seconds(6);
             start_launch_apps();
             break;
         case Msg::Done:
+            hide_at_ = {};
             if (auto r = tweaks::revert_mods(data_ / "ModsBackup"); !r) say(r.error().message, true);
             if (arg == 1) {
                 roblox_closed();
@@ -242,6 +244,10 @@ void App::frame() {
         }
         case Screen::Launch: {
             const auto a = shell::draw_launch(launch_view());
+            if (hide_at_ != std::chrono::steady_clock::time_point{} && std::chrono::steady_clock::now() >= hide_at_) {
+                hide_at_ = {};
+                window_.hide();
+            }
             if (preview_) {
                 if (a.cancel || a.close) {
                     preview_ = false;
@@ -430,6 +436,8 @@ void App::start_launch(c::cmd::Launch command) {
     command.cancel = &cancel_;
     last_launch_ = command;
     phase_ = shell::LaunchPhase::Running;
+    launch_shown_ = std::chrono::steady_clock::now();
+    hide_at_ = {};
 #ifdef _WIN32
     const bool with_mods = mods_;
 #else

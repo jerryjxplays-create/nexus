@@ -259,6 +259,13 @@ LinkStatus link_status() {
             command ? handler_name(*command) : "nothing"};
 }
 
+void update_installed_copy() {
+    const auto target = data_dir() / "nexus.exe";
+    std::error_code ec;
+    if (!fs::exists(target, ec) || fs::equivalent(own_exe(), target, ec)) return;
+    CopyFileW(own_exe().c_str(), target.c_str(), FALSE);  // fails while that copy is open: it's updated next time
+}
+
 core::Result<void> take_links() {
     const auto exe = install_copy();
     if (!exe) return exe.error();
