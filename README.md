@@ -9,7 +9,7 @@ A launcher for Roblox, for Windows and Mac. Nexus isn't made by Roblox Corporati
 
 ## Getting the app
 
-Download it straight from GitHub, signed in (the repo is private). The files are on the repo's **Releases** page, on the right of its front page:
+Download it straight from GitHub, from the repo's **Releases** page (on the right of its front page):
 
 - **Mac:** [Nexus-Mac.zip](../../releases/latest/download/Nexus-Mac.zip)
 - **Windows:** [nexus.exe](../../releases/latest/download/nexus.exe)
