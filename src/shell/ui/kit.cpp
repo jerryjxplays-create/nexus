@@ -1,5 +1,7 @@
 #include "shell/ui/kit.hpp"
 
+#include "shell/ui/lotus.hpp"
+
 #include <algorithm>
 #include <cctype>
 #include <cfloat>
@@ -666,6 +668,35 @@ void centered_mark(float size) {
     const ImVec2 p = ImGui::GetCursorScreenPos();
     mark(ImGui::GetWindowDrawList(), {p.x + (w - m) * 0.5f, p.y}, m, tok::bg);
     ImGui::Dummy({w, m});
+}
+
+void lotus(float reserve_below) {
+    static Lotus flower;
+    static double start = 0;
+    static int last_frame = -2;
+    const int now = ImGui::GetFrameCount();
+    if (now > last_frame + 1) start = ImGui::GetTime();  // shown again: start over from "loading..."
+    last_frame = now;
+    const float t = float(std::fmod(ImGui::GetTime() - start, double(Lotus::loop_seconds)));
+
+    const ImVec2 avail = ImGui::GetContentRegionAvail(), p = ImGui::GetCursorScreenPos();
+    const float w = avail.x, h = std::max(px(120), avail.y - px(reserve_below));
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    dl->AddRectFilled(p, {p.x + w, p.y + h}, IM_COL32_BLACK, px(8));  // the terminal black it was made for, in both themes
+    // Small glyphs give more cells and so more detail (lotus.py says the same of terminal fonts): about 40 rows.
+    const float size = std::clamp(h / 46.0f, px(6), px(11)), ch = size * 1.15f;
+    const float cw = f_mono->CalcTextSizeA(size, FLT_MAX, 0.0f, "M").x;
+    const int cols = int(w / cw), rows = int(h / ch);
+    const ImVec2 o{p.x + (w - float(cols) * cw) * 0.5f, p.y + (h - float(rows) * ch) * 0.5f};
+    const auto& cells = flower.frame(t, cols, rows, ch / cw);
+    for (int i = 0; i < int(cells.size()); ++i)
+        if (const char g = cells[i].glyph) dl->AddText(f_mono, size, {o.x + float(i % cols) * cw, o.y + float(i / cols) * ch}, rgb(cells[i].rgb), &g, &g + 1);
+    if (const std::string typed = Lotus::typed(t); !typed.empty()) {  // in readable type, starting where the whole word will start
+        const ImVec2 whole = text_size(f_mono, (std::string(Lotus::word) + "_").c_str());
+        dl->AddText(f_mono, f_mono->FontSize, {std::floor(p.x + (w - whole.x) * 0.5f), std::floor(p.y + (h - whole.y) * 0.5f)}, IM_COL32_WHITE,
+                    typed.c_str());
+    }
+    ImGui::Dummy({w, h});
 }
 
 void progress_bar(float fraction) {

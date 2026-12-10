@@ -29,6 +29,7 @@
 #include "modules/tweaks/basic_settings.hpp"
 #include "modules/tweaks/tweaks.hpp"
 #include "platform/fake/fake_client_host.hpp"
+#include "shell/ui/lotus.hpp"
 
 using namespace nexus;
 namespace c = nexus::contracts;
@@ -701,6 +702,23 @@ TEST(game_icons_come_only_from_roblox_image_servers) {
     CHECK(icons.size() == 1 && icons[0].first == 189707 && icons[0].second.host == "tr.rbxcdn.com");
     CHECK(account::game_icons_path({1, 2}) == "/v1/places/gameicons?placeIds=1,2&returnPolicy=PlaceHolder&size=150x150&format=Png&isCircular=false");
     CHECK(account::parse_game_icons("not json").empty());
+}
+
+TEST(lotus_types_loading_then_blooms_and_blows_away) {
+    CHECK(ui::Lotus::typed(1.0f).starts_with("loading..."));  // where lotus.py types "bloom"
+    CHECK(ui::Lotus::typed(2.0f).empty());
+    ui::Lotus flower;
+    const auto shown = [&](float t) {
+        const auto& cells = flower.frame(t, 100, 30, 2.0f);
+        return std::count_if(cells.begin(), cells.end(), [](const ui::Lotus::Cell& c) { return c.glyph != 0; });
+    };
+    CHECK(shown(0.5f) == 0);    // only the typing at first
+    CHECK(shown(5.5f) > 300);   // in full bloom
+    const auto& bloom = flower.frame(5.5f, 100, 30, 2.0f);
+    const auto has = [&](auto test) { return std::any_of(bloom.begin(), bloom.end(), [&](const ui::Lotus::Cell& c) { return c.glyph && test(c.rgb); }); };
+    CHECK(has([](unsigned rgb) { return (rgb >> 16) < 150; }));             // dark pink in the shade
+    CHECK(has([](unsigned rgb) { return ((rgb >> 8) & 255) > 200; }));      // near white in the light
+    CHECK(shown(ui::Lotus::loop_seconds - 0.01f) == 0);  // blown away before the loop starts again
 }
 
 TEST(shrink_averages_without_darkening_edges) {

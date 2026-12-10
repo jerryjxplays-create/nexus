@@ -157,7 +157,7 @@ void App::say(std::string text, bool error) {
 Size App::min_size() const {
     switch (screen_) {
         case Screen::Settings: return {880, 660};
-        case Screen::Launch: return {compact_ ? 380 : 440, compact_ ? 200 : 300};
+        case Screen::Launch: return {compact_ ? 380 : 460, compact_ ? 200 : 420};
         default: return {380, 300};
     }
 }
@@ -167,7 +167,7 @@ void App::show(Screen s) {
     screen_ = s;  // first: min_size() answers for the new screen while the window resizes
     window_.set_title(s == Screen::Settings ? "Nexus Settings" : "Nexus");
     if (s == Screen::Settings) window_.resize_client(1060, 680);
-    else if (s == Screen::Launch) window_.resize_client(compact_ ? 420 : 500, compact_ ? 210 : 270);
+    else if (s == Screen::Launch) window_.resize_client(compact_ ? 420 : 520, compact_ ? 210 : 500);
     else window_.resize_client(440, 290);
     if (s == Screen::Settings) enter_page(page_);
 }

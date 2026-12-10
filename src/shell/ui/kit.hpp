@@ -98,6 +98,8 @@ RowClick experience_row(int index, const std::string& name, const std::string& d
 
 // ---- starting screen
 void centered_mark(float size);
+// The loading animation, in the space left minus reserve_below: a lotus that types "loading...", blooms and blows away.
+void lotus(float reserve_below);
 void progress_bar(float fraction);  // eases toward fraction
 void hazard_card(const std::string& message);
 int button_row(std::initializer_list<const char*> labels, int primary, int disabled = -1);  // index clicked, or -1

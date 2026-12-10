@@ -59,7 +59,11 @@ add_library(nexus_features
   src/modules/tweaks/basic_settings.cpp src/modules/tweaks/tweaks.cpp)
 target_link_libraries(nexus_features PUBLIC nexus_core)
 
-foreach(t nexus_core nexus_flags nexus_loadouts nexus_launch nexus_features)
+# The starting screen's lotus animation: plain maths, so the tests can run it without a window.
+add_library(nexus_lotus src/shell/ui/lotus.cpp)
+target_link_libraries(nexus_lotus PUBLIC nexus_core)
+
+foreach(t nexus_core nexus_flags nexus_loadouts nexus_launch nexus_features nexus_lotus)
   nexus_warnings(${t})
 endforeach()
 
@@ -72,7 +76,7 @@ if(WIN32 OR APPLE)
   target_compile_definitions(imgui PUBLIC IMGUI_DISABLE_OBSOLETE_FUNCTIONS)
 
   add_library(nexus_shell src/shell/ui/kit.cpp src/shell/screens/home.cpp src/shell/screens/settings.cpp src/shell/screens/launch.cpp)
-  target_link_libraries(nexus_shell PUBLIC nexus_core imgui)
+  target_link_libraries(nexus_shell PUBLIC nexus_core nexus_lotus imgui)
   nexus_warnings(nexus_shell)
 endif()
 
@@ -125,6 +129,6 @@ endif()
 
 enable_testing()
 add_executable(nexus_tests tests/tests.cpp)
-target_link_libraries(nexus_tests PRIVATE nexus_flags nexus_loadouts nexus_launch nexus_features)
+target_link_libraries(nexus_tests PRIVATE nexus_flags nexus_loadouts nexus_launch nexus_features nexus_lotus)
 nexus_warnings(nexus_tests)
 add_test(NAME nexus_tests COMMAND nexus_tests)
