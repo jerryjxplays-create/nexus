@@ -1,9 +1,9 @@
-# Builds Nexus on every push. Download the apps from the run's page on GitHub, under Artifacts.
+# Builds Nexus on every push. Each push to main also puts the newest apps on the repo's Releases page (see the README);
+# every run's page has them too, under Artifacts.
 name: Build
 
 on:
   push:
-    branches-ignore: ['ci-log-*']
   pull_request:
   workflow_dispatch:
 
@@ -24,23 +24,18 @@ jobs:
     name: Windows (nexus.exe)
     runs-on: windows-latest
     timeout-minutes: 30  # a stuck job stops instead of using up the month's minutes
-    permissions:
-      contents: write  # only for .github/share-log.sh
     steps:
       - uses: actions/checkout@v7
       - name: Build and test
         run: |
-          { cmake -S . -B build -A x64 && cmake --build build --config Release --parallel && build/Release/nexus_tests.exe; } 2>&1 | tee ci.log
+          cmake -S . -B build -A x64
+          cmake --build build --config Release --parallel
+          build/Release/nexus_tests.exe
       - uses: actions/upload-artifact@v7
         with:
           name: Nexus-Windows
           path: build/Release/nexus.exe
           if-no-files-found: error
-      - name: Share the log
-        if: always()
-        run: bash .github/share-log.sh ci-log-windows "${{ job.status }}"
-        env:
-          GH_TOKEN: ${{ github.token }}
 
   mac:
     name: Mac (Nexus.app)
@@ -48,27 +43,45 @@ jobs:
     # app for both kinds of Mac); GitHub retires its Intel Macs in 2027, so go back to macos-latest by then.
     runs-on: macos-15-intel
     timeout-minutes: 30
-    permissions:
-      contents: write  # only for .github/share-log.sh
     steps:
       - uses: actions/checkout@v7
-      - name: Say it started  # shortcut: tells a waiting Mac job from a running one; goes with share-log.sh
-        run: bash .github/share-log.sh ci-log-mac started
-        env:
-          GH_TOKEN: ${{ github.token }}
       # Signed ad hoc (no Apple developer account), so macOS asks once before the first start; zipped with ditto,
       # which keeps the app's permissions and links.
       - name: Build and test
         run: |
-          { cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build --parallel 4 && build/nexus_tests \
-            && codesign --force --deep --sign - build/Nexus.app && ditto -c -k --keepParent build/Nexus.app Nexus-Mac.zip; } 2>&1 | tee ci.log
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --parallel 4
+          build/nexus_tests
+          codesign --force --deep --sign - build/Nexus.app
+          ditto -c -k --keepParent build/Nexus.app Nexus-Mac.zip
       - uses: actions/upload-artifact@v7
         with:
           name: Nexus-Mac
           path: Nexus-Mac.zip
           if-no-files-found: error
-      - name: Share the log
-        if: always()
-        run: bash .github/share-log.sh ci-log-mac "${{ job.status }}"
+
+  release:
+    name: Download page
+    # One release, "Nexus (newest build)", that each push to main replaces once both apps have built and passed.
+    needs: [windows, mac]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write  # to publish the release
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          path: builds
+      - name: Publish the newest apps
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release delete latest --cleanup-tag --yes || true  # nothing to delete the first time
+          gh release create latest builds/Nexus-Mac/Nexus-Mac.zip builds/Nexus-Windows/nexus.exe --target "$GITHUB_SHA" \
+            --title "Nexus (newest build)" --notes "The newest Nexus, built from ${GITHUB_SHA::7}.
+
+          **Mac:** download Nexus-Mac.zip and open it (Safari may already have), then drag Nexus into Applications. The first time, macOS won't open it: try once, then click **Open Anyway** in System Settings, Privacy & Security.
+
+          **Windows:** download nexus.exe and run it."
