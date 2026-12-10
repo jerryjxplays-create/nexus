@@ -41,6 +41,18 @@ const std::vector<ModPreset>& mod_presets() {
     return list;
 }
 
+// The category shown for macros that sit in a game's folder itself, not in a subfolder.
+constexpr const char* unsorted = "Other";
+
+// A macro key for people: "z" -> "Z", "XButton1" -> "Mouse 4".
+std::string key_label(const std::string& k) {
+    if (k == "XButton1") return "Mouse 4";
+    if (k == "XButton2") return "Mouse 5";
+    if (k == "MButton") return "Middle mouse";
+    if (k.size() == 1) return std::string(1, char(std::toupper(static_cast<unsigned char>(k[0]))));
+    return k;
+}
+
 std::string lower(std::string s) {
     for (auto& ch : s) ch = char(std::tolower(static_cast<unsigned char>(ch)));
     return s;
@@ -248,17 +260,18 @@ void App::macro_click(const shell::MacroClick& c) {
     if (c.group < 0 || c.group >= int(macro_folders_.size())) return;
     const MacroFolder& folder = macro_folders_[std::size_t(c.group)];
     using W = shell::MacroClick::What;
+    const std::string kind = c.kind == unsorted ? "" : c.kind;
     std::error_code ec;
     switch (c.what) {
         case W::Add: {
             const auto file = platform::pick_file("Add a macro", {"txt", "ahk"});
             if (!file) return;
-            if (auto r = macro_library_.add_copy(folder.place_id, *file); !r) say(r.error().message, true);
+            if (auto r = macro_library_.add_copy(folder.place_id, *file, kind); !r) say(r.error().message, true);
             else say("Added " + platform::utf8(r.value().filename()) + " to " + folder.title + ".");
             break;
         }
         case W::New:
-            if (auto r = macro_library_.add_new(folder.place_id); !r) say(r.error().message, true);
+            if (auto r = macro_library_.add_new(folder.place_id, kind); !r) say(r.error().message, true);
             else platform::edit_text(r.value());
             break;
         case W::Folder:
@@ -272,6 +285,18 @@ void App::macro_click(const shell::MacroClick& c) {
                 platform::edit_text(e.file);
             } else if (c.what == W::Toggle) {
                 if (auto r = macro_library_.set_enabled(e.file, !e.enabled); !r) say(r.error().message, true);
+            } else if (c.what == W::Key) {
+                if (auto r = macro_library_.set_key(e, c.key); !r) {
+                    say(r.error().message, true);
+                    break;
+                }
+                if (!e.enabled) (void)macro_library_.set_enabled(e.file, true);  // a key means you want to use it
+                const auto same = std::ranges::find_if(folder.entries, [&](const macros::Entry& o) {
+                    return &o != &e && o.takes_key && !o.key.empty() && key_label(o.key) == key_label(c.key);
+                });
+                std::string said = e.name + "'s key is " + key_label(c.key);
+                if (same != folder.entries.end()) said += ", the same as " + same->name + "'s, so that key runs both";
+                say(said + ".", same != folder.entries.end());
             } else if (auto r = platform::move_to_trash(e.file); !r) {
                 say(r.error().message, true);
             } else {
@@ -285,6 +310,12 @@ void App::macro_click(const shell::MacroClick& c) {
             }
             break;
         }
+    }
+    // A game that's open picks up the change straight away.
+    if (macro_place_ && (c.what == W::Toggle || c.what == W::Key || c.what == W::Remove)) {
+        const auto place = macro_place_;
+        stop_macros();
+        start_macros(place);
     }
     scan_macros();
 }
@@ -327,7 +358,7 @@ void App::start_macros(std::int64_t place_id) {
 // Starts the switched-on macros in one folder (0: every game), each on its own thread.
 void App::run_macro_folder(std::int64_t where) {
     for (const auto& e : macro_library_.list(where)) {
-        if (!e.enabled || e.broken) continue;
+        if (!e.enabled || e.broken || (e.takes_key && e.key.empty())) continue;  // no key, no macro
         if (e.ahk) {
             if (auto r = platform::run_autohotkey(e.file, e.v2); r) scripts_.push_back(r.value());
         } else if (auto script = macros::parse(read_file(e.file)); script) {
@@ -685,8 +716,16 @@ void App::fill_feature_views(shell::SettingsView& v) {
                 v.macro_note = "Macros need two Mac permissions: System Settings, Privacy & Security, then turn on Nexus under "
                                "Accessibility and under Input Monitoring.";
             for (const auto& f : macro_folders_) {
-                shell::MacroGroup g{f.title, f.place_id ? "Place " + std::to_string(f.place_id) : "Runs in every game", {}};
-                for (const auto& e : f.entries) g.items.push_back({e.name, e.about, e.broken, e.enabled ? 1 : 0});
+                shell::MacroGroup g{f.title, f.place_id ? "Place " + std::to_string(f.place_id) : "Runs in every game", {}, {}};
+                bool loose = false;
+                for (const auto& e : f.entries) {
+                    if (e.category.empty()) loose = true;
+                    else if (std::ranges::find(g.categories, e.category) == g.categories.end()) g.categories.push_back(e.category);
+                    g.items.push_back({e.name, e.about, e.category.empty() ? unsorted : e.category, e.key.empty() ? "" : key_label(e.key),
+                                       e.takes_key, e.ahk, e.broken, e.enabled ? 1 : 0});
+                }
+                std::ranges::sort(g.categories);
+                if (!g.categories.empty() && loose) g.categories.push_back(unsorted);
                 v.macro_groups.push_back(std::move(g));
             }
             break;

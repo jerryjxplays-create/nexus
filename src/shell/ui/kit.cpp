@@ -542,6 +542,20 @@ bool toggle_card(const char* title, const std::string& body, bool on, bool enabl
     return clicked;
 }
 
+std::string pressed_key(bool mouse) {
+    if (ImGui::IsKeyPressed(ImGuiKey_Escape, false)) return "Escape";
+    for (int k = ImGuiKey_A; k <= ImGuiKey_Z; ++k)
+        if (ImGui::IsKeyPressed(ImGuiKey(k), false)) return std::string(1, char('a' + (k - ImGuiKey_A)));
+    for (int k = ImGuiKey_0; k <= ImGuiKey_9; ++k)
+        if (ImGui::IsKeyPressed(ImGuiKey(k), false)) return std::string(1, char('0' + (k - ImGuiKey_0)));
+    for (int k = ImGuiKey_F1; k <= ImGuiKey_F24; ++k)
+        if (ImGui::IsKeyPressed(ImGuiKey(k), false)) return "F" + std::to_string(k - ImGuiKey_F1 + 1);
+    if (mouse && ImGui::IsMouseClicked(ImGuiMouseButton_Middle)) return "MButton";
+    if (mouse && ImGui::IsMouseClicked(3)) return "XButton1";
+    if (mouse && ImGui::IsMouseClicked(4)) return "XButton2";
+    return {};
+}
+
 int choice_card(const char* title, const std::string& body, const std::vector<const char*>& options, int selected, bool enabled) {
     ImGui::PushID(title);
     const float cw = px(180);

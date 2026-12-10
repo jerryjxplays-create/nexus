@@ -512,7 +512,7 @@ TEST(macro_runs_steps_in_order) {
     auto s = macros::parse("# a comment\n; another\npress e\nclick right 10 20\nscroll down 2\ntype hi\nrepeat 2\npress 1\nend\n");
     CHECK(s.ok());
     if (!s.ok()) return;
-    CHECK(macros::describe(s.value()) == "Runs once when you join the game.");
+    CHECK(macros::describe(s.value()) == "Set a key to start and stop it.");
     std::atomic<bool> quit{false};
     FakeInput in;
     macros::run(s.value(), in, quit);
@@ -534,7 +534,7 @@ TEST(macro_parser_explains_mistakes) {
     CHECK(error("end").size() > 0);
     CHECK(error("toggle f6\nrepeat\npress e\nwait 0.1\nend").empty());
     CHECK(macros::describe(macros::parse("toggle f6\npress e").value()) == "Press F6 to start and stop it.");
-    CHECK(macros::describe(macros::parse("repeat\npress e\nwait 1\nend").value()) == "Starts when you join the game and keeps going.");
+    CHECK(macros::describe(macros::parse("repeat\npress e\nwait 1\nend").value()) == "Set a key to start and stop it.");
 }
 
 TEST(macro_toggle_key_starts_and_stops_it) {
@@ -605,6 +605,46 @@ TEST(macro_library_lists_switches_and_adds_files) {
     CHECK(!lib.add_copy(0, dir.path / "tool.exe").ok());
     auto copy = lib.add_copy(0, lib.folder(0) / "Bad.txt");
     CHECK(copy.ok() && copy.value().filename() == "Bad 2.txt");
+}
+
+TEST(macro_library_sorts_kinds_and_sets_keys) {
+    TempDir dir;
+    macros::Library lib(dir.path / "Macros");
+    const auto game = lib.folder(4111023553);
+    put(game / "Silentheart" / "Mayhem.ahk", "#Requires AutoHotkey v2.0\r\n; Five attacks.\r\nBind := \"\"  ; the key\r\nFlowKey := \"\"\r\n");
+    put(game / "Loose.ahk", "#Requires AutoHotkey v2.0\nF1::Send \"x\"\n");
+    put(game / "Chat" / "Hi.txt", "# says hi\n\ntype hi\n");
+    put(game / ".hidden" / "Skip.txt", "toggle F6\npress e\n");
+    std::vector<macros::Entry> all = lib.list(4111023553);
+    const auto find = [&](const std::string& name) {
+        const auto it = std::ranges::find(all, name, &macros::Entry::name);
+        return it == all.end() ? macros::Entry{} : *it;
+    };
+    CHECK(all.size() == 3);
+    const auto mayhem = find("Mayhem"), loose = find("Loose"), hi = find("Hi");
+    CHECK(mayhem.category == "Silentheart" && mayhem.takes_key && mayhem.key.empty() && mayhem.about == "Five attacks.");
+    CHECK(loose.category.empty() && !loose.takes_key);
+    CHECK(hi.category == "Chat" && hi.takes_key && hi.key.empty() && hi.about == "Set a key to start and stop it.");
+
+    CHECK(lib.set_key(mayhem, "XButton1").ok());
+    CHECK(slurp(mayhem.file) == "#Requires AutoHotkey v2.0\r\n; Five attacks.\r\nBind := \"XButton1\"  ; the key\r\nFlowKey := \"\"\r\n");
+    CHECK(!lib.set_key(mayhem, "a\" b").ok());  // the key goes into the script as text
+    CHECK(!lib.set_key(loose, "z").ok());       // no Bind line: it sets its own keys
+    CHECK(!lib.set_key(hi, "XButton1").ok());   // Nexus macros take keyboard keys
+    CHECK(lib.set_key(hi, "F7").ok());
+    CHECK(slurp(hi.file) == "# says hi\n\ntoggle F7\ntype hi\n");
+    CHECK(lib.set_key(hi, "z").ok());
+    CHECK(slurp(hi.file) == "# says hi\n\ntoggle z\ntype hi\n");
+    all = lib.list(4111023553);
+    CHECK(find("Mayhem").key == "XButton1" && find("Hi").key == "Z" && find("Hi").about == "Press Z to start and stop it.");
+
+    CHECK(lib.set_enabled(mayhem.file, false).ok());
+    CHECK(slurp(dir.path / "Macros" / "disabled.txt") == "4111023553/Silentheart/Mayhem.ahk\n");
+    all = lib.list(4111023553);
+    CHECK(!find("Mayhem").enabled && find("Hi").enabled);
+    const auto made = lib.add_new(4111023553, "Chat");
+    CHECK(made.ok() && made.value() == game / "Chat" / "New macro.txt");
+    CHECK(!lib.add_new(4111023553, "..").ok() && !lib.add_new(4111023553, "a/b").ok());
 }
 
 TEST(roblox_api_reads_public_answers_only) {

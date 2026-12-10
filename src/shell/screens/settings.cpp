@@ -1,5 +1,6 @@
 #include "shell/screens/settings.hpp"
 
+#include <algorithm>
 #include <string_view>
 
 namespace nexus::shell {
@@ -143,25 +144,55 @@ void nvidia_page(const SettingsView& v, SettingsActions& a) {
     }
 }
 
-void macros_page(const SettingsView& v, SettingsActions& a) {
+void macros_page(const SettingsView& v, SettingsState& st, SettingsActions& a) {
     ui::note("Macros start when you join their game through Nexus, stop when you leave, and only press keys while Roblox is the window in "
-             "front. Each game has a folder: drop in a .txt Nexus macro or an .ahk AutoHotkey script, or use Add file. New macro makes one "
-             "with instructions inside.",
+             "front. A macro works once it has a key: click Set key, then press the key you want (Esc cancels). Each game has a folder, "
+             "and its subfolders sort macros into categories: drop in a .txt Nexus macro or an .ahk AutoHotkey script, or use Add file.",
              false);
     if (!v.macro_note.empty()) ui::note(v.macro_note, v.macro_note_error);
     using W = MacroClick::What;
     for (int g = 0; g < int(v.macro_groups.size()); ++g) {
         const auto& group = v.macro_groups[std::size_t(g)];
         ui::scope_begin(g);
+        std::string kind;  // the category on show, "" when the game's macros aren't sorted
+        int at = 0;
+        if (!group.categories.empty()) {
+            const auto it = std::ranges::find(group.categories, st.macro_kind[group.title]);
+            if (it != group.categories.end()) at = int(it - group.categories.begin());
+            kind = group.categories[std::size_t(at)];
+        }
         if (const int b = ui::group_header(group.title, group.detail, {"Add file", "New macro", "Folder"}); b >= 0)
-            a.macro = MacroClick{b == 0 ? W::Add : b == 1 ? W::New : W::Folder, g, -1};
+            a.macro = MacroClick{b == 0 ? W::Add : b == 1 ? W::New : W::Folder, g, -1, {}, kind};
+        if (!kind.empty()) {
+            std::vector<const char*> options;
+            for (const auto& c : group.categories) options.push_back(c.c_str());
+            if (const int o = ui::choice_card("Category", "Pick which macros to show. Add file and New macro put new ones here.", options, at);
+                o >= 0)
+                kind = group.categories[std::size_t(o)];
+            st.macro_kind[group.title] = kind;
+        }
         for (int i = 0; i < int(group.items.size()); ++i) {
             const auto& m = group.items[std::size_t(i)];
+            if (!kind.empty() && m.category != kind) continue;
+            const bool waiting = st.key_group == g && st.key_item == i;
+            const std::string key = waiting ? "Press a key" : m.key.empty() ? "Set key" : "Key: " + m.key;
+            std::vector<const char*> buttons{"Edit", "Remove"};
+            if (m.takes_key) buttons.insert(buttons.begin(), key.c_str());
             ui::scope_begin(i);
-            const auto r = ui::row_card(m.title, m.body, {"Edit", "Remove"}, m.toggle, m.error);
+            const auto r = ui::row_card(m.title, m.body, buttons, m.toggle, m.error);
             ui::scope_end();
             if (r.toggled) a.macro = MacroClick{W::Toggle, g, i};
-            if (r.button >= 0) a.macro = MacroClick{r.button == 0 ? W::Edit : W::Remove, g, i};
+            if (m.takes_key && r.button == 0) {  // clicking it again stops waiting
+                st.key_group = waiting ? -1 : g;
+                st.key_item = waiting ? -1 : i;
+            } else if (r.button >= 0) {
+                a.macro = MacroClick{r.button == int(buttons.size()) - 2 ? W::Edit : W::Remove, g, i};
+            }
+            if (!waiting) continue;
+            if (const auto pressed = ui::pressed_key(m.mouse_ok); !pressed.empty()) {
+                st.key_group = st.key_item = -1;
+                if (pressed != "Escape") a.macro = MacroClick{W::Key, g, i, pressed};
+            }
         }
         ui::scope_end();
     }
@@ -277,7 +308,7 @@ SettingsActions draw_settings(const SettingsView& v, SettingsState& st) {
                                                 v.high_priority);
             switches(v, a, "on FastFlag Settings");
             break;
-        case Page::Macros: macros_page(v, a); break;
+        case Page::Macros: macros_page(v, st, a); break;
         case Page::Integrations: integrations_page(v, st, a); break;
         case Page::Bootstrapper:
             a.toggle_links = ui::toggle_card(

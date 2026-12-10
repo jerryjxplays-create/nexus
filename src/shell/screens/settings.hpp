@@ -30,7 +30,7 @@ struct SwitchItem {
     int selected = -1;  // the option in use; -1 when none matches
 };
 
-// A line in a list on a page: a macro, a profile, an app that starts with Roblox, a mod.
+// A line in a list on a page: a profile, an app that starts with Roblox, a mod.
 struct RowItem {
     std::string title, body;
     bool error = false;   // body says what's wrong
@@ -38,9 +38,20 @@ struct RowItem {
     bool active = false;  // has something set (a mod file)
 };
 
+// A macro in the list. Its key button reads "Set key" until it has one.
+struct MacroItem {
+    std::string title, body;
+    std::string category;  // its kind: the dropdown shows one kind at a time
+    std::string key;       // "Z", "Mouse 4"; "" until it has one
+    bool takes_key = false, mouse_ok = false;  // AutoHotkey scripts take mouse buttons, Nexus macros keys only
+    bool error = false;                        // body says what's wrong
+    int toggle = 0;                            // 0 off, 1 on
+};
+
 struct MacroGroup {
-    std::string title, detail;  // the game's name, and its place id or "Every game"
-    std::vector<RowItem> items;
+    std::string title, detail;            // the game's name, and its place id or "Every game"
+    std::vector<std::string> categories;  // its kinds of macro, for the dropdown; empty when its macros aren't sorted
+    std::vector<MacroItem> items;
 };
 
 // One of Roblox's own settings (Global Settings).
@@ -122,11 +133,15 @@ struct SettingsState {
     char username[32] = {};
     char profile_name[48] = {};
     char discord_id[24] = {};
+    std::unordered_map<std::string, std::string> macro_kind;  // game -> the kind of macro its dropdown shows
+    int key_group = -1, key_item = -1;                          // the macro waiting for you to press its key
 };
 
 struct MacroClick {
-    enum class What { Toggle, Edit, Remove, Add, New, Folder } what = What::Toggle;
+    enum class What { Toggle, Edit, Remove, Add, New, Folder, Key } what = What::Toggle;
     int group = 0, item = -1;
+    std::string key;   // Key: the key pressed, as AutoHotkey names it
+    std::string kind;  // Add, New: the kind of macro on show, "" when the game's macros aren't sorted
 };
 
 struct SettingsActions {

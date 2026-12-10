@@ -145,9 +145,8 @@ core::Result<Script> parse(const std::string& text) {
 }
 
 std::string describe(const Script& s) {
-    const bool loops = std::ranges::any_of(s.steps, [](const Step& st) { return st.op == Op::Repeat && st.amount == 0; });
     if (s.toggle) return "Press " + contracts::key_label(*s.toggle) + " to start and stop it.";
-    return loops ? "Starts when you join the game and keeps going." : "Runs once when you join the game.";
+    return "Set a key to start and stop it.";
 }
 
 namespace {

@@ -68,6 +68,9 @@ bool toggle_card(const char* title, const std::string& body, bool on, bool enabl
 // A card with a dropdown. Returns the option picked this frame, or -1. selected -1 shows "Custom".
 int choice_card(const char* title, const std::string& body, const std::vector<const char*>& options, int selected, bool enabled = true);
 bool action_card(const char* title, const std::string& body, const char* button_label, bool enabled);
+// The key pressed this frame as AutoHotkey names it: "z", "5", "F6", "Escape", and with mouse also "MButton", "XButton1"
+// and "XButton2" (the side buttons). "" when none.
+std::string pressed_key(bool mouse);
 void info_card(const char* title, const std::string& body, const char* word = nullptr, Tone tone = Tone::Neutral);
 bool text_editor(const char* id, std::string& text, float height);  // true when edited
 // A slider that reports its value once, when let go. percent shows 0..1 as 0..100%.
