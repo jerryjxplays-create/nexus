@@ -828,9 +828,11 @@ void App::fill_feature_views(shell::SettingsView& v) {
 // ---------- keeping Nexus up to date ----------
 
 void App::check_for_update() {
-    const auto installed = platform::running_installed_copy();
-    if (!installed || std::string(NEXUS_REPO).empty()) return;  // NEXUS_REPO: CMakeLists.txt
-    background([exe = *installed] {
+    const auto self = platform::program_to_update();
+    if (!self || std::string(NEXUS_REPO).empty()) return;  // NEXUS_REPO: CMakeLists.txt
+    background([exe = *self] {
+        std::error_code ec;
+        fs::remove(fs::path(exe) += ".old", ec);  // what the last update replaced; it stays if that one's still open
         const auto answer = platform::https_get("api.github.com", "/repos/" NEXUS_REPO "/releases/tags/latest");
         const auto latest = answer ? update::parse_release(answer.value()) : std::nullopt;
         if (!latest || latest->commit == NEXUS_COMMIT) return;

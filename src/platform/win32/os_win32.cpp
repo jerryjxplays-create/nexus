@@ -263,11 +263,11 @@ LinkStatus link_status() {
             command ? handler_name(*command) : "nothing"};
 }
 
-std::optional<fs::path> running_installed_copy() {
-    auto target = data_dir() / "nexus.exe";
+std::optional<fs::path> program_to_update() {
+    auto self = own_exe();
     std::error_code ec;
-    if (!fs::equivalent(own_exe(), target, ec)) return std::nullopt;
-    return target;
+    if (!fs::is_regular_file(self, ec)) return std::nullopt;  // own_exe cuts a path longer than MAX_PATH short
+    return self;
 }
 
 core::Result<void> take_links() {

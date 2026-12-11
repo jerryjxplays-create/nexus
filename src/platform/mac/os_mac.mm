@@ -195,7 +195,7 @@ core::Result<void> move_to_trash(const fs::path& p) {
     }
 }
 
-std::optional<fs::path> running_installed_copy() { return std::nullopt; }  // the app in Applications is updated by downloading it again
+std::optional<fs::path> program_to_update() { return std::nullopt; }  // the app in Applications is updated by downloading it again
 
 LinkStatus link_status() {
     @autoreleasepool {

@@ -100,7 +100,7 @@ private:
     shell::LaunchView launch_view();
 
     // ---- features (features.cpp)
-    void check_for_update();  // the copy Play buttons and shortcuts open keeps itself up to date
+    void check_for_update();  // on Windows, the nexus.exe that's open keeps itself up to date, wherever it is
     void load_account();
     void connect_account(const std::string& username);
     void fetch_account_details();

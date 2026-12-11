@@ -47,9 +47,10 @@ struct LinkStatus {
 LinkStatus link_status();
 core::Result<void> take_links();       // Play buttons open Nexus
 core::Result<void> give_back_links();  // ...and back to whatever had them before
-// The copy of Nexus that Play buttons and shortcuts open, when that's the one running: it keeps itself up to date
-// (app/features.cpp). Windows only: a Mac's app in Applications is updated by downloading it again.
-std::optional<std::filesystem::path> running_installed_copy();
+// The running nexus.exe, wherever it was opened from (Downloads, the desktop, or the copy shortcuts and Play buttons
+// open): it keeps itself up to date (app/features.cpp). Windows only: a Mac's app in Applications is updated by
+// downloading it again.
+std::optional<std::filesystem::path> program_to_update();
 
 core::Result<void> start_studio();
 bool roblox_running();
