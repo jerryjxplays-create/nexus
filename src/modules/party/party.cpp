@@ -1,6 +1,8 @@
 #include "modules/party/party.hpp"
 
+#include <algorithm>
 #include <cctype>
+#include <cstdlib>
 
 namespace nexus::party {
 
@@ -29,9 +31,11 @@ int digit_of(char c) {
     }
 }
 
-// How many characters the % sign ending at i takes: %, now and then *, and close up 0/0 or 0/ö (UTF-8). 0 when it isn't there.
+// How many characters the % sign ending at i takes: %, now and then *, and close up 0/0, 0/ö (UTF-8) or 0b. 0 when it
+// isn't there.
 std::size_t percent_sign(const std::string& up, std::size_t i) {
     if (i >= 1 && (up[i - 1] == '%' || up[i - 1] == '*')) return 1;
+    if (i >= 2 && up[i - 1] == 'B' && digit_of(up[i - 2]) == 0) return 2;
     std::size_t tail = 0;
     if (i >= 1 && digit_of(up[i - 1]) == 0) tail = 1;
     else if (i >= 2 && up[i - 2] == '\xC3' && (up[i - 1] == '\xB6' || up[i - 1] == '\x96')) tail = 2;  // ö, Ö
@@ -124,6 +128,33 @@ std::optional<int> health_from_text(std::string_view text) {
         }
     }
     return std::nullopt;
+}
+
+std::optional<int> health_from_bar(const unsigned char* bgra, int width, int word_x, int word_w) {
+    // 0: the empty part's dark grey; 1: the bar's colour; 2: dark, like the outlines and the line where the colour ends;
+    // 3: light grey, like the frame round the bar.
+    const auto kind = [bgra](int x) {
+        const unsigned char* p = bgra + std::size_t(x) * 4;
+        const int lum = (p[0] * 29 + p[1] * 150 + p[2] * 77) >> 8, spread = std::max({p[0], p[1], p[2]}) - std::min({p[0], p[1], p[2]});
+        if (spread <= 30 && lum > 150) return 3;
+        if (lum < 35) return 2;
+        return spread <= 16 && lum <= 90 ? 0 : 1;
+    };
+    const int from = word_x + word_w / 2;
+    if (word_w <= 0 || from <= 0 || from >= width - 1 || kind(from) == 3) return std::nullopt;
+    int left = from, right = from;
+    while (left > 0 && kind(left - 1) != 3) --left;
+    while (right < width - 1 && kind(right + 1) != 3) ++right;
+    // The frame on both sides, about 11 words apart, and "NN% HEALTH" in the middle: a little left of HEALTH's middle.
+    const int n = right - left + 1;
+    if (left == 0 || right == width - 1 || n < 8 * word_w || n > 14 * word_w ||
+        std::abs(left + right - 2 * word_x - word_w * 3 / 10) > word_w)
+        return std::nullopt;
+    int count[4] = {};
+    for (int x = left; x <= right; ++x) ++count[kind(x)];
+    if (count[0] + count[1] == 0) return std::nullopt;
+    // Rounded down: measured, the bar runs up to 2 points ahead of the number the game shows.
+    return count[1] * 100 / (count[0] + count[1]);
 }
 
 namespace mqtt {

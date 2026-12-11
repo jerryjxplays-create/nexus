@@ -25,6 +25,10 @@ std::optional<Member> decode(std::string_view message);  // nullopt for anything
 
 // Health from the words read off the screen, like "100% HEALTH"; nullopt when they don't say.
 std::optional<int> health_from_text(std::string_view text);
+// Health from the bar itself: one row of pixels (BGRA, `width` long) across a Deepwoken-style bar, just under the
+// words "NN% HEALTH" in its middle, where HEALTH spans [word_x, word_x + word_w). Inside its light grey frame the bar
+// is coloured up to the health and a flat dark grey after. nullopt when the row isn't across such a bar.
+std::optional<int> health_from_bar(const unsigned char* bgra, int width, int word_x, int word_w);
 
 // MQTT 3.1.1, only the parts parties use: https://docs.oasis-open.org/mqtt/mqtt/v3.1.1/mqtt-v3.1.1.html
 namespace mqtt {

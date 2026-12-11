@@ -2,6 +2,7 @@
 // recognition), and the party's health in a small panel over Roblox (a click-through window drawn with GDI).
 #include "platform/os.hpp"
 
+#include "modules/party/party.hpp"
 #include "platform/win32/win32_util.hpp"
 
 #include <objbase.h>
@@ -16,6 +17,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cmath>
 #include <cstring>
 #include <mutex>
 #include <thread>
@@ -128,9 +130,37 @@ std::optional<winrt::Windows::Media::Ocr::OcrResult> recognize(const winrt::Wind
     }
 }
 
+// How full the health bar is, from its pixels on the rows just under the word HEALTH (x, y, ww, wh in `from`; the client
+// area is w wide from `left`), which neither the words nor the marks between the bar's parts reach. The rows' middle answer.
+std::optional<int> bar_health(HDC from, int left, int w, double x, double y, double ww, double wh) {
+    const int top = int(std::ceil(y + wh * 1.1)), rows = int(y + wh * 1.35) - top + 1;
+    std::vector<int> found;
+    const HDC mem = CreateCompatibleDC(from);
+    BITMAPINFO bi{};
+    bi.bmiHeader = {sizeof(BITMAPINFOHEADER), w, -rows, 1, 32, BI_RGB};
+    void* bits = nullptr;
+    const HBITMAP bmp = rows > 0 && w > 0 ? CreateDIBSection(mem, &bi, DIB_RGB_COLORS, &bits, nullptr, 0) : nullptr;
+    if (bmp) {
+        const HGDIOBJ old = SelectObject(mem, bmp);
+        if (BitBlt(mem, 0, 0, w, rows, from, left, top, SRCCOPY)) {
+            GdiFlush();
+            const auto* px = static_cast<const unsigned char*>(bits);
+            for (int r = 0; r < rows; ++r)
+                if (const auto health = party::health_from_bar(px + std::size_t(r) * std::size_t(w) * 4, w, int(x) - left, int(ww)))
+                    found.push_back(*health);
+        }
+        SelectObject(mem, old);
+        DeleteObject(bmp);
+    }
+    DeleteDC(mem);
+    if (found.empty()) return std::nullopt;
+    std::nth_element(found.begin(), found.begin() + std::ptrdiff_t(found.size() / 2), found.end());
+    return found[found.size() / 2];
+}
+
 // The words on Roblox's HUD; in `from` the client area is w x h at (left, top). Deepwoken-style bars sit in the middle of
-// the lower screen. If the word HEALTH is there, its line is read again close up: at the HUD's size the number in front
-// of it often goes missing (anything but 100%). nullopt when the screen can't be read.
+// the lower screen. If the word HEALTH is there, its line is read again close up (at the HUD's size the number in front
+// of it often goes missing), and how full the bar under it is comes last. nullopt when the screen can't be read.
 std::optional<std::string> read_hud(const winrt::Windows::Media::Ocr::OcrEngine& engine, HDC from, int left, int top, int w, int h) {
     const int bx = left + w * 30 / 100, by = top + h * 75 / 100;
     const auto band = recognize(engine, from, bx, by, w * 40 / 100, h * 17 / 100, 2, true);
@@ -148,6 +178,9 @@ std::optional<std::string> read_hud(const winrt::Windows::Media::Ocr::OcrEngine&
             // Two sizes, as each misses a few numbers the other reads; the letters come out about 50 pixels tall.
             if (const auto a = recognize(engine, from, int(x - ww * 1.7), int(y - wh * 0.6), int(ww * 2.9), int(wh * 2.2), 50 / wh, false)) add(*a);
             if (const auto b = recognize(engine, from, int(x - ww * 2), int(y - wh), int(ww * 3.2), int(wh * 3), 54 / wh, false)) add(*b);
+            // Last, as the first "N% HEALTH" counts: a number the reader got wins, and the bar fills in for one it missed,
+            // like most below about half health, where the words sit on the bar's dark empty part.
+            if (const auto bar = bar_health(from, left, w, x, y, ww, wh)) text += std::to_string(*bar) + "% HEALTH\n";
             return text;
         }
     return text;

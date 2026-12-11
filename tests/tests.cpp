@@ -859,11 +859,32 @@ TEST(party_health_is_read_from_screen_words) {
     CHECK(party::health_from_text("S57 % health") == 57);
     CHECK(party::health_from_text("0% POSTURE\n7* HEALTH") == 7);
     CHECK(!party::health_from_text("POSTURE\nHEALTH") && !party::health_from_text("100 HEALTH") && !party::health_from_text("0% POSTURE"));
-    // Read close up, the % can come out as 0/0 or 0/ö.
+    // Read close up, the % can come out as 0/0, 0/ö or 0b.
     CHECK(party::health_from_text("POSTURE\nHEALTH\n930/\xC3\xB6HEALTH") == 93);
     CHECK(party::health_from_text("IOO/OHEALTH") == 10 && party::health_from_text("OO/OHEALTH") == 0);
     CHECK(party::health_from_text("1000/0 HEALTH") == 100 && party::health_from_text("330/\xC3\x96HEALTH") == 33);
     CHECK(!party::health_from_text("75/0 HEALTH") && !party::health_from_text("0/0 HEALTH"));
+    CHECK(party::health_from_text("HEALTH\n740bHEALTH") == 74 && party::health_from_text("1000b HEALTH") == 100);
+}
+
+TEST(party_health_is_read_from_the_bar) {
+    // A row across a bar like Deepwoken's, just under its words: orange up to the health, a dark line, dark grey after,
+    // in a light grey frame. HEALTH is 45 wide, a little right of the bar's middle (299.5), as "NN% " comes first.
+    const auto row = [](int health) {
+        std::vector<unsigned char> px(600 * 4, 20);
+        for (std::size_t x = 49; x <= 550; ++x) {
+            const int i = int(x) - 50;
+            const unsigned char frame[] = {200, 190, 190}, full[] = {43, 104, 192}, line[] = {30, 25, 25}, empty[] = {66, 63, 64};
+            const unsigned char* c = i < 0 || i >= 500 ? frame : i < health * 5 ? full : i == health * 5 ? line : empty;
+            std::copy(c, c + 3, px.begin() + std::ptrdiff_t(x * 4));
+        }
+        return px;
+    };
+    CHECK(party::health_from_bar(row(40).data(), 600, 293, 45) == 40);
+    CHECK(party::health_from_bar(row(100).data(), 600, 293, 45) == 100 && party::health_from_bar(row(0).data(), 600, 293, 45) == 0);
+    CHECK(!party::health_from_bar(row(40).data(), 600, 150, 45));  // HEALTH far from the bar's middle
+    CHECK(!party::health_from_bar(row(40).data(), 600, 293, 70) && !party::health_from_bar(row(40).data(), 600, 293, 30));  // wrong size
+    CHECK(!party::health_from_bar(row(40).data(), 400, 293, 45));  // no frame on the right: it runs off the picture
 }
 
 TEST(party_mqtt_packets) {

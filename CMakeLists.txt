@@ -92,8 +92,9 @@ if(WIN32)
     src/platform/win32/input_win32.cpp src/platform/win32/nvidia_win32.cpp src/platform/win32/party_win32.cpp)
   # NVIDIA's NVAPI headers (MIT); the driver's nvapi64.dll is loaded at run time, so nothing is linked.
   target_include_directories(nexus_platform_win32 PRIVATE third_party/nvapi)
-  # windowsapp: Windows' own text recognition (Windows.Media.Ocr), which parties read health with.
-  target_link_libraries(nexus_platform_win32 PUBLIC nexus_core winhttp advapi32 ole32 shell32 uuid windowscodecs winmm windowsapp)
+  # windowsapp: Windows' own text recognition (Windows.Media.Ocr), which parties read health with; nexus_features: the
+  # party module's plain logic, which reads the health bar's pixels.
+  target_link_libraries(nexus_platform_win32 PUBLIC nexus_core nexus_features winhttp advapi32 ole32 shell32 uuid windowscodecs winmm windowsapp)
   nexus_warnings(nexus_platform_win32)
 
   add_executable(nexus WIN32 src/app/main.cpp src/app/app.cpp src/app/features.cpp src/app/party.cpp packaging/windows/nexus.rc)

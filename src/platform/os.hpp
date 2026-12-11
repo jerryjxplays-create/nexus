@@ -105,7 +105,8 @@ core::Result<std::unique_ptr<WebSocket>> connect_websocket(const std::string& ho
                                                            const std::string& protocol);
 
 // The words in the middle of Roblox's lower screen, where games like Deepwoken draw health, read by the OS's own text
-// recognition. nullopt unless Roblox is the window in front. Takes a few dozen milliseconds: workers only.
+// recognition, then how full the health bar there is, as "N% HEALTH", for when the words' number can't be read.
+// nullopt unless Roblox is the window in front. Takes a few dozen milliseconds: workers only.
 std::optional<std::string> read_roblox_hud();
 
 struct OverlayRow {
