@@ -69,7 +69,7 @@ core::Result<std::string> request(const std::string& host, const std::string& pa
                                        }] resume];
         dispatch_semaphore_wait(done, DISPATCH_TIME_FOREVER);  // workers only; the 5 s timeout ends it
         if (status == 0) return core::Error{"http_failed", "Couldn't reach " + host};
-        if (status != 200) return core::Error{"http_failed", host + " answered HTTP " + std::to_string(status)};
+        if (status != 200) return core::Error{status == 404 ? "not_found" : "http_failed", host + " answered HTTP " + std::to_string(status)};
         if (!got) return std::string();
         if (got.length > (4u << 20)) return core::Error{"http_failed", host + " sent more than Nexus expected"};
         return std::string(static_cast<const char*>(got.bytes), got.length);
@@ -146,6 +146,22 @@ void open_in_shell(const fs::path& p) {
         [NSWorkspace.sharedWorkspace openURL:file_url(p)];
     }
 }
+
+void open_url(const std::string& url) {
+    @autoreleasepool {
+        if (NSURL* u = [NSURL URLWithString:ns(url)]) [NSWorkspace.sharedWorkspace openURL:u];
+    }
+}
+
+// shortcut: parties are Windows only; a Mac needs a WebSocket (NSURLSessionWebSocketTask), Vision text recognition and a panel.
+core::Result<std::unique_ptr<WebSocket>> connect_websocket(const std::string&, int, const std::string&, const std::string&) {
+    return core::Error{"unsupported", "Parties work on Windows for now."};
+}
+std::optional<std::string> read_roblox_hud() { return std::nullopt; }
+struct Overlay::Impl {};
+Overlay::Overlay() = default;
+Overlay::~Overlay() = default;
+void Overlay::show(std::vector<OverlayRow>) {}
 
 void edit_text(const fs::path& p) {
     @autoreleasepool {

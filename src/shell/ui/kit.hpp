@@ -17,10 +17,10 @@ enum class Theme { Black, White };
 
 // Glyphs from Windows' own icon font (Segoe Fluent Icons, or Segoe MDL2 Assets on Windows 10). Without it
 // (on a Mac) the kit leaves icons out.
-enum class Icon : unsigned {
+enum class Icon : unsigned {  // add new ones to all_icons in kit.cpp too, or the font won't have them
     Settings = 0xE713, Game = 0xE7FC, Wrench = 0xE90F, Play = 0xE768, Layers = 0xE81E, Monitor = 0xE7F4,
     Speed = 0xEC4A, Keyboard = 0xE765, Add = 0xE710, Package = 0xE7B8, Book = 0xE82D, Palette = 0xE790,
-    Flag = 0xE7C1, Pen = 0xE70F, Link = 0xE71B, Info = 0xE946, Person = 0xE77B,
+    Flag = 0xE7C1, Pen = 0xE70F, Link = 0xE71B, Info = 0xE946, Person = 0xE77B, People = 0xE716,
 };
 
 struct FontFiles {

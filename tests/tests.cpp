@@ -23,9 +23,11 @@
 #include "modules/launch/launch_module.hpp"
 #include "modules/launch/link_parser.hpp"
 #include "modules/account/roblox_api.hpp"
+#include "modules/license/license.hpp"
 #include "modules/loadouts/loadouts_module.hpp"
 #include "modules/macros/library.hpp"
 #include "modules/macros/macro.hpp"
+#include "modules/party/party.hpp"
 #include "modules/tweaks/basic_settings.hpp"
 #include "modules/tweaks/tweaks.hpp"
 #include "modules/update/update.hpp"
@@ -792,6 +794,91 @@ TEST(update_reads_the_release_and_swaps_the_program_in) {
     CHECK(slurp(exe) == "second" && slurp(dir.path / "nexus.exe.old") == "first");
     CHECK(update::replace_program(exe, "third").ok());  // the first one goes now
     CHECK(slurp(exe) == "third" && slurp(dir.path / "nexus.exe.old") == "second" && !fs::exists(dir.path / "nexus.exe.new"));
+}
+
+// ---------- key lock ----------
+
+TEST(license_file_round_trips_and_expires) {
+    using namespace license;
+    const auto s = parse_saved(format_saved({"ABCD1234-EF567890", 1000}));
+    CHECK(s.key == "ABCD1234-EF567890" && s.checked == 1000);
+    CHECK(parse_saved("key=bad\"key\r\nchecked=5\r\n").key.empty());  // a hand-edited file can't slip quotes into the request
+    constexpr std::int64_t day = 86400;
+    CHECK(still_good({"ABCD1234", 0}, 13 * day));
+    CHECK(!still_good({"ABCD1234", 0}, 14 * day));
+    CHECK(!still_good({"ABCD1234", 3 * day}, day));  // checked "in the future": the clock was moved back
+    CHECK(!still_good({"", 0}, 0));
+}
+
+TEST(license_keys_are_cleaned_and_answers_read) {
+    using namespace license;
+    CHECK(clean_key("  1A2B3C4D-5E6F7A8B \n") == "1A2B3C4D-5E6F7A8B");
+    CHECK(!clean_key("short") && !clean_key("1A2B3C4D\"},\"x\":\"") && !clean_key(std::string(65, 'A')));
+    CHECK(verify_body("prod", "1A2B3C4D", false) == R"({"product_id":"prod","license_key":"1A2B3C4D","increment_uses_count":"false"})");
+    const std::string good = R"({"success": true, "uses": 3, "purchase": {"refunded": false, "disputed": false, "dispute_won": false, )"
+                             R"("chargebacked": false, "subscription_ended_at": null}})";
+    CHECK(read_answer(good, true).ok);
+    CHECK(!read_answer("", false).ok);
+    CHECK(!read_answer(R"({"success":false,"message":"That license does not exist for the provided product."})", false).ok);
+    const auto with = [&](const std::string& from, const std::string& to) {
+        auto s = good;
+        s.replace(s.find(from), from.size(), to);
+        return s;
+    };
+    CHECK(!read_answer(with("\"refunded\": false", "\"refunded\": true"), false).ok);
+    CHECK(!read_answer(with("\"chargebacked\": false", "\"chargebacked\": true"), false).ok);
+    CHECK(!read_answer(with("\"disputed\": false", "\"disputed\": true"), false).ok);
+    CHECK(read_answer(with("\"disputed\": false, \"dispute_won\": false", "\"disputed\": true, \"dispute_won\": true"), false).ok);
+    CHECK(!read_answer(with("\"subscription_ended_at\": null", "\"subscription_ended_at\": \"2026-12-01T00:00:00Z\""), false).ok);
+    CHECK(!read_answer(with("\"uses\": 3", "\"uses\": 6"), true).ok);
+    CHECK(read_answer(with("\"uses\": 3", "\"uses\": 6"), false).ok);  // later checks don't count PCs
+}
+
+// ---------- parties ----------
+
+TEST(party_codes_and_messages) {
+    CHECK(party::new_code(0) == "AAAA" && party::new_code(25) == "ZAAA" && party::new_code(26) == "ABAA");
+    CHECK(party::clean_code(" ab cd ") == "ABCD");
+    CHECK(!party::clean_code("ABC") && !party::clean_code("ABCDE") && !party::clean_code("AB1D"));
+    const party::Member m{"1a2b3c4d", "Edward Yuset", 72, false};
+    const auto back = party::decode(party::encode(m));
+    CHECK(back && back->id == m.id && back->name == m.name && back->health == 72 && !back->leaving);
+    const auto bye = party::decode(party::encode({"1a2b3c4d", "x", -1, true}));
+    CHECK(bye && bye->leaving);
+    const auto cleaned = party::decode(party::encode({"1a2b3c4d", "a|b\nc", 5, false}));
+    CHECK(cleaned && cleaned->name == "a b c");
+    CHECK(!party::decode("nexus1|1a2b3c4d|101|x") && !party::decode("nexus1|zzzzzzzz|5|x") && !party::decode("nexus1|1a2b3c4d|5|"));
+    CHECK(!party::decode("other|1a2b3c4d|5|x") && !party::decode("nexus1|1a2b3c4d|5"));
+}
+
+TEST(party_health_is_read_from_screen_words) {
+    // What Windows' text recognition read off a real Deepwoken screenshot, plus the look-alike mistakes it makes.
+    CHECK(party::health_from_text("ooo POSTURE\n100% HEALTH\n00%'ARMOR") == 100);
+    CHECK(party::health_from_text("U 100% HEALTH") == 100);
+    CHECK(party::health_from_text("v - - , IOO%HEALTH") == 100);
+    CHECK(party::health_from_text("S57 % health") == 57);
+    CHECK(party::health_from_text("0% POSTURE\n7* HEALTH") == 7);
+    CHECK(!party::health_from_text("POSTURE\nHEALTH") && !party::health_from_text("100 HEALTH") && !party::health_from_text("0% POSTURE"));
+}
+
+TEST(party_mqtt_packets) {
+    using namespace party::mqtt;
+    CHECK(connect("ab", 30) == std::string("\x10\x0e\x00\x04MQTT\x04\x02\x00\x1e\x00\x02" "ab", 16));
+    CHECK(subscribe(1, "t") == std::string("\x82\x06\x00\x01\x00\x01t\x00", 8));
+    const std::string big(200, 'x');  // over 127 bytes: a two-byte length
+    const auto p = publish("t", big);
+    CHECK(p.substr(0, 3) == std::string("\x30\xcb\x01", 3));
+    Reader r;
+    r.feed(p.substr(0, 2));
+    CHECK(!r.next());  // half a packet: wait for the rest
+    r.feed(p.substr(2) + std::string("\x20\x02\x00\x00", 4));
+    const auto got = r.next();
+    CHECK(got && got->type == 3 && got->topic == "t" && got->payload == big);
+    const auto ack = r.next();
+    CHECK(ack && ack->type == 2 && ack->code == 0 && !r.next() && !r.broken());
+    Reader bad;
+    bad.feed(std::string("\x30\xff\xff\xff\xff\x01", 6));
+    CHECK(!bad.next() && bad.broken());
 }
 
 int main() {

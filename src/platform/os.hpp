@@ -22,7 +22,7 @@ std::filesystem::path data_dir();
 std::string utf8(const std::filesystem::path& p);  // for showing a path to people
 int own_pid();
 
-// HTTPS with 5 s timeouts and answers up to 4 MB; an error unless the answer is HTTP 200.
+// HTTPS with 5 s timeouts and answers up to 4 MB; an error unless the answer is HTTP 200 (code "not_found" for 404).
 core::Result<std::string> https_get(const std::string& host, const std::string& path);
 core::Result<std::string> https_post_json(const std::string& host, const std::string& path, const std::string& json);
 
@@ -33,6 +33,7 @@ struct Image {
 std::optional<Image> decode_image(const std::string& png_or_jpeg);
 
 void open_in_shell(const std::filesystem::path& p);  // a folder in Explorer or Finder; a file in the app it belongs to
+void open_url(const std::string& url);               // a web page in the default browser
 void edit_text(const std::filesystem::path& p);      // a text file in a text editor, never run
 // The OS's own Open dialog. `extensions` like {"txt", "ahk"}; empty for any file. nullopt when cancelled.
 std::optional<std::filesystem::path> pick_file(const char* title, const std::vector<std::string>& extensions);
@@ -88,6 +89,42 @@ public:
 
 private:
     std::intptr_t handle_;
+};
+
+// ---- Parties (app/party.cpp). Windows only for now: on a Mac there's no connection and the rest does nothing.
+
+class WebSocket {
+public:
+    virtual ~WebSocket() = default;
+    virtual bool send(const std::string& bytes) = 0;   // one binary message; false once the connection is gone
+    virtual std::optional<std::string> receive() = 0;  // waits for the next message; nullopt once the connection is gone
+    virtual void close() = 0;                          // from any thread: a waiting receive() returns
+};
+// wss://host:port/path, asking for `protocol` (Sec-WebSocket-Protocol).
+core::Result<std::unique_ptr<WebSocket>> connect_websocket(const std::string& host, int port, const std::string& path,
+                                                           const std::string& protocol);
+
+// The words in the middle of Roblox's lower screen, where games like Deepwoken draw health, read by the OS's own text
+// recognition. nullopt unless Roblox is the window in front. Takes a few dozen milliseconds: workers only.
+std::optional<std::string> read_roblox_hud();
+
+struct OverlayRow {
+    std::string name;
+    int health = -1;  // percent; -1 while unknown
+};
+// A small panel on the left of Roblox's window listing these rows. It shows only while Roblox is the window in front,
+// and clicks go through it to the game. Any thread.
+class Overlay {
+public:
+    Overlay();
+    ~Overlay();
+    Overlay(const Overlay&) = delete;
+    Overlay& operator=(const Overlay&) = delete;
+    void show(std::vector<OverlayRow> rows);  // empty: hidden
+
+private:
+    struct Impl;
+    std::unique_ptr<Impl> impl_;
 };
 
 }  // namespace nexus::platform

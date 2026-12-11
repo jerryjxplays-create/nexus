@@ -63,18 +63,6 @@ Vk vk_of(Key k) {
     }
 }
 
-bool is_roblox_window(HWND h) {
-    DWORD pid = 0;
-    GetWindowThreadProcessId(h, &pid);
-    const HANDLE p = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
-    if (!p) return false;
-    wchar_t path[MAX_PATH];
-    DWORD n = MAX_PATH;
-    const bool ok = QueryFullProcessImageNameW(p, 0, path, &n);
-    CloseHandle(p);
-    return ok && _wcsicmp(fs::path(std::wstring(path, n)).filename().c_str(), L"RobloxPlayerBeta.exe") == 0;
-}
-
 class Win32Input final : public macros::Input {
 public:
     Win32Input() { timeBeginPeriod(1); }  // 1 ms sleeps instead of 15.6 ms, so "wait 0.05" means 50 ms
@@ -84,7 +72,7 @@ public:
         const HWND h = GetForegroundWindow();
         if (h != window_) {  // checking the process is slow; the window in front rarely changes
             window_ = h;
-            roblox_ = h && is_roblox_window(h);
+            roblox_ = h && win32::is_roblox_window(h);
         }
         return roblox_;
     }
@@ -179,6 +167,18 @@ fs::path find_autohotkey(bool v2) {
 }
 
 }  // namespace
+
+bool win32::is_roblox_window(HWND h) {
+    DWORD pid = 0;
+    GetWindowThreadProcessId(h, &pid);
+    const HANDLE p = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+    if (!p) return false;
+    wchar_t path[MAX_PATH];
+    DWORD n = MAX_PATH;
+    const bool ok = QueryFullProcessImageNameW(p, 0, path, &n);
+    CloseHandle(p);
+    return ok && _wcsicmp(fs::path(std::wstring(path, n)).filename().c_str(), L"RobloxPlayerBeta.exe") == 0;
+}
 
 std::unique_ptr<macros::Input> roblox_input() { return std::make_unique<Win32Input>(); }
 

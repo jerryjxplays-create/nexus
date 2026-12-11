@@ -13,7 +13,7 @@ namespace nexus::shell {
 
 // The pages down the left of Settings, top to bottom. Account isn't in the list: the account button above it opens it.
 enum class Page {
-    Profiles, Nvidia, Performance, Macros, Integrations, Bootstrapper, Games,
+    Profiles, Nvidia, Performance, Macros, Party, Integrations, Bootstrapper, Games,
     Deployment, PresetMods, Appearance, FastFlags, GlobalSettings, Shortcuts, About, Account,
 };
 
@@ -36,6 +36,13 @@ struct RowItem {
     bool error = false;   // body says what's wrong
     int toggle = -1;      // -1: no switch; 0 off; 1 on
     bool active = false;  // has something set (a mod file)
+};
+
+// Someone in your party.
+struct PartyRow {
+    std::string name, detail;
+    std::string health;  // "72%", or "?" while their Nexus can't see it
+    ui::Tone tone = ui::Tone::Neutral;
 };
 
 // A macro in the list. Its key button reads "Set key" until it has one.
@@ -107,6 +114,13 @@ struct SettingsView {
     std::string macro_note;
     bool macro_note_error = false;
 
+    // Party
+    bool parties_supported = true;
+    std::string party_code;  // empty when not in a party
+    std::string party_status;
+    bool party_status_error = false;
+    std::vector<PartyRow> party_members;  // you first
+
     // Integrations
     bool activity = true, discord = false, close_apps = true;
     std::string discord_app_id;
@@ -133,6 +147,7 @@ struct SettingsState {
     char username[32] = {};
     char profile_name[48] = {};
     char discord_id[24] = {};
+    char party_code[16] = {};
     std::unordered_map<std::string, std::string> macro_kind;  // game -> the kind of macro its dropdown shows
     int key_group = -1, key_item = -1;                          // the macro waiting for you to press its key
 };
@@ -167,6 +182,9 @@ struct SettingsActions {
     bool nvidia_apply = false, nvidia_discard = false, nvidia_defaults = false;
 
     std::optional<MacroClick> macro;
+
+    bool party_start = false, party_leave = false;
+    std::optional<std::string> party_join;  // the code as typed
 
     bool toggle_activity = false, toggle_discord = false, toggle_close_apps = false, add_app = false;
     std::optional<std::string> discord_app_id;

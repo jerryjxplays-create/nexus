@@ -56,6 +56,8 @@ core::Result<std::string> request(const std::string& host, const std::string& pa
     };
     Handle session{WinHttpOpen(L"Nexus/0.2", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0)};
     if (!session.h) return win_error("http_failed", "Couldn't open an internet connection");
+    BOOL fast = TRUE;  // try IPv4 while IPv6 is still trying: without it, a PC with no IPv6 waits out the 5 s timeout
+    WinHttpSetOption(session.h, WINHTTP_OPTION_IPV6_FAST_FALLBACK, &fast, sizeof fast);
     WinHttpSetTimeouts(session.h, 5000, 5000, 5000, 5000);
     Handle connection{WinHttpConnect(session.h, widen(host).c_str(), INTERNET_DEFAULT_HTTPS_PORT, 0)};
     const bool post = !body.empty();
@@ -72,7 +74,7 @@ core::Result<std::string> request(const std::string& host, const std::string& pa
     DWORD status = 0, size = sizeof status;
     WinHttpQueryHeaders(req.h, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER, WINHTTP_HEADER_NAME_BY_INDEX, &status, &size,
                         WINHTTP_NO_HEADER_INDEX);
-    if (status != 200) return core::Error{"http_failed", host + " answered HTTP " + std::to_string(status)};
+    if (status != 200) return core::Error{status == 404 ? "not_found" : "http_failed", host + " answered HTTP " + std::to_string(status)};
 
     std::string out;
     for (DWORD available = 0; WinHttpQueryDataAvailable(req.h, &available) && available > 0;) {
@@ -211,6 +213,8 @@ std::optional<Image> decode_image(const std::string& bytes) {
 }
 
 void open_in_shell(const fs::path& p) { ShellExecuteW(nullptr, L"open", p.c_str(), nullptr, nullptr, SW_SHOWNORMAL); }
+
+void open_url(const std::string& url) { ShellExecuteW(nullptr, L"open", widen(url).c_str(), nullptr, nullptr, SW_SHOWNORMAL); }
 
 void edit_text(const fs::path& p) {
     // "edit" opens AutoHotkey's chosen editor for .ahk; plain .txt has no edit verb, so Notepad.

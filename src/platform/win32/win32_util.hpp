@@ -42,4 +42,6 @@ inline core::Error win_error(const char* code, const std::string& what) {
 // (Bloxstrap-style tools keep their own Versions folder under %LOCALAPPDATA%).
 std::filesystem::path newest_version_dir(const wchar_t* exe);
 
+bool is_roblox_window(HWND h);  // its program is RobloxPlayerBeta.exe
+
 }  // namespace nexus::platform::win32

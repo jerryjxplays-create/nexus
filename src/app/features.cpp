@@ -5,6 +5,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <ctime>
+#include <random>
 
 #include "app/app.hpp"
 #include "app/files.hpp"
@@ -214,6 +215,19 @@ void App::fetch_account_details() {
             account_error_ = error;
         });
     });
+}
+
+// ---------- party ----------
+
+void App::start_party(const std::string& code) {
+    const std::string name = !account_.display_name.empty() ? account_.display_name : !account_.name.empty() ? account_.name : "Player";
+    leave_party();
+    party_ = std::make_shared<PartyLink>(code, name, [this] { window_.post(Msg::Wake); });
+}
+
+// Saying goodbye can wait on the network: on a worker, so the window doesn't.
+void App::leave_party() {
+    if (party_) background([old = std::move(party_)] {});
 }
 
 void App::disconnect_account() {
@@ -570,6 +584,17 @@ void App::handle_features(const shell::SettingsActions& a) {
     if (a.connect) connect_account(*a.connect);
     if (a.disconnect) disconnect_account();
 
+    if (a.party_start) start_party(party::new_code(std::random_device{}()));
+    if (a.party_join) {
+        if (const auto code = party::clean_code(*a.party_join)) {
+            start_party(*code);
+            settings_state_.party_code[0] = '\0';
+        } else {
+            say("A party code is 4 letters, like ABCD.", true);
+        }
+    }
+    if (a.party_leave) leave_party();
+
     if (a.save_profile) {
         save_profile(*a.save_profile);
         settings_state_.profile_name[0] = '\0';
@@ -677,6 +702,26 @@ void App::fill_feature_views(shell::SettingsView& v) {
     v.avatar = avatar_;
     v.favorites = &favorites_;
     v.game_icons = &game_icons_;
+
+#ifdef _WIN32
+    v.parties_supported = true;
+#else
+    v.parties_supported = false;
+#endif
+    if (party_) {
+        auto pv = party_->view();
+        v.party_code = party_->code();
+        v.party_status = std::move(pv.status);
+        v.party_status_error = pv.error;
+        for (std::size_t i = 0; i < pv.members.size(); ++i) {
+            const auto& m = pv.members[i];
+            const bool you = i == 0;
+            shell::PartyRow row{m.name, you ? "You" : "In your party", m.health >= 0 ? std::to_string(m.health) + "%" : "?"};
+            if (m.health < 0) row.detail += you ? ". Your health shows while Roblox is in front." : ". Their health shows while their Roblox is in front.";
+            row.tone = m.health < 0 ? ui::Tone::Neutral : m.health > 60 ? ui::Tone::Go : m.health > 30 ? ui::Tone::Hold : ui::Tone::Scrub;
+            v.party_members.push_back(std::move(row));
+        }
+    }
 
     v.activity = activity_;
     v.discord = discord_;

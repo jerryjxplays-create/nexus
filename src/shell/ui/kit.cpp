@@ -40,7 +40,7 @@ void set_tokens(Theme t) {
 
 constexpr Icon all_icons[] = {Icon::Settings, Icon::Game, Icon::Wrench, Icon::Play, Icon::Layers, Icon::Monitor,
                               Icon::Speed, Icon::Keyboard, Icon::Add, Icon::Package, Icon::Book, Icon::Palette,
-                              Icon::Flag, Icon::Pen, Icon::Link, Icon::Info, Icon::Person};
+                              Icon::Flag, Icon::Pen, Icon::Link, Icon::Info, Icon::Person, Icon::People};
 
 ImU32 rgb(unsigned hex, float alpha = 1.0f) {
     return IM_COL32((hex >> 16) & 255, (hex >> 8) & 255, hex & 255, int(alpha * 255.0f + 0.5f));

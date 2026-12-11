@@ -54,10 +54,11 @@ add_library(nexus_launch src/modules/launch/link_parser.cpp src/modules/launch/l
 target_link_libraries(nexus_launch PUBLIC nexus_core)
 
 # Features the app drives directly (no kernel module): macros, the Roblox account, mods, profiles, Roblox's settings,
-# and Nexus's own updates.
+# Nexus's own updates, the key lock and parties.
 add_library(nexus_features
   src/modules/macros/macro.cpp src/modules/macros/library.cpp src/modules/account/roblox_api.cpp
-  src/modules/tweaks/basic_settings.cpp src/modules/tweaks/tweaks.cpp src/modules/update/update.cpp)
+  src/modules/tweaks/basic_settings.cpp src/modules/tweaks/tweaks.cpp src/modules/update/update.cpp
+  src/modules/license/license.cpp src/modules/party/party.cpp)
 target_link_libraries(nexus_features PUBLIC nexus_core)
 
 # The starting screen's lotus animation: plain maths, so the tests can run it without a window.
@@ -88,13 +89,14 @@ if(WIN32)
 
   add_library(nexus_platform_win32
     src/platform/win32/client_host_win32.cpp src/platform/win32/os_win32.cpp
-    src/platform/win32/input_win32.cpp src/platform/win32/nvidia_win32.cpp)
+    src/platform/win32/input_win32.cpp src/platform/win32/nvidia_win32.cpp src/platform/win32/party_win32.cpp)
   # NVIDIA's NVAPI headers (MIT); the driver's nvapi64.dll is loaded at run time, so nothing is linked.
   target_include_directories(nexus_platform_win32 PRIVATE third_party/nvapi)
-  target_link_libraries(nexus_platform_win32 PUBLIC nexus_core winhttp advapi32 ole32 shell32 uuid windowscodecs winmm)
+  # windowsapp: Windows' own text recognition (Windows.Media.Ocr), which parties read health with.
+  target_link_libraries(nexus_platform_win32 PUBLIC nexus_core winhttp advapi32 ole32 shell32 uuid windowscodecs winmm windowsapp)
   nexus_warnings(nexus_platform_win32)
 
-  add_executable(nexus WIN32 src/app/main.cpp src/app/app.cpp src/app/features.cpp packaging/windows/nexus.rc)
+  add_executable(nexus WIN32 src/app/main.cpp src/app/app.cpp src/app/features.cpp src/app/party.cpp packaging/windows/nexus.rc)
   target_include_directories(nexus PRIVATE packaging/windows ${CMAKE_CURRENT_BINARY_DIR}/generated)
   target_link_libraries(nexus PRIVATE nexus_shell nexus_platform_win32 nexus_flags nexus_loadouts nexus_launch nexus_features)
   nexus_warnings(nexus)
@@ -120,7 +122,7 @@ elseif(APPLE)
     VERBATIM)
   set_source_files_properties(${NEXUS_ICNS} PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
 
-  add_executable(nexus MACOSX_BUNDLE src/app/main_mac.mm src/app/app.cpp src/app/features.cpp ${NEXUS_ICNS})
+  add_executable(nexus MACOSX_BUNDLE src/app/main_mac.mm src/app/app.cpp src/app/features.cpp src/app/party.cpp ${NEXUS_ICNS})
   set_target_properties(nexus PROPERTIES OUTPUT_NAME Nexus MACOSX_BUNDLE_INFO_PLIST ${CMAKE_CURRENT_SOURCE_DIR}/packaging/mac/Info.plist.in)
   target_compile_options(nexus PRIVATE ${objc_arc})
   target_include_directories(nexus PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated)
@@ -132,6 +134,9 @@ endif()
 # repo's download page (app/features.cpp). Builds made anywhere else leave these empty and never update.
 if(TARGET nexus)
   target_compile_definitions(nexus PRIVATE "NEXUS_REPO=\"$ENV{GITHUB_REPOSITORY}\"" "NEXUS_COMMIT=\"$ENV{GITHUB_SHA}\"")
+  # The key lock: the Gumroad product whose license keys unlock Nexus, and the page that sells them (app/app.cpp).
+  # Unset, Nexus asks for no key.
+  target_compile_definitions(nexus PRIVATE "NEXUS_KEY_PRODUCT=\"$ENV{NEXUS_KEY_PRODUCT}\"" "NEXUS_KEY_SHOP=\"$ENV{NEXUS_KEY_SHOP}\"")
 endif()
 
 enable_testing()

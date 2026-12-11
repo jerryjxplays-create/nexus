@@ -4,8 +4,9 @@ A launcher for Roblox, for Windows and Mac. Nexus isn't made by Roblox Corporati
 
 - **Play** asks whether to use your FastFlags, shows a blooming lotus while it starts Roblox, then gets out of the way while you play.
 - **Macros, per game:** drop a `.txt` Nexus macro or an `.ahk` AutoHotkey script into a game's folder, or use *Add file* in Settings. Subfolders sort them into categories, picked from a dropdown. A macro works once you give it a key with *Set key*, and only while Roblox is the window in front.
+- **Party (Windows):** start a party on the Party page and give friends its 4-letter code. While Roblox is the window in front, each Nexus reads its own player's health off the screen, and everyone's health shows in a small panel on the left of the game. Parties go through a free public server (HiveMQ), so anyone who guesses a code can see that party's names and health.
 - **Your Roblox account:** connect with just your username (never a password) to see your avatar and favorite games.
-- **Settings pages:** Profiles, NVIDIA driver settings, Performance, Macros, Integrations (Discord status, apps that start with Roblox), Games, Preset Mods, Appearance (Black or White theme), FastFlags, Roblox's own Global Settings and Shortcuts.
+- **Settings pages:** Profiles, NVIDIA driver settings, Performance, Macros, Party, Integrations (Discord status, apps that start with Roblox), Games, Preset Mods, Appearance (Black or White theme), FastFlags, Roblox's own Global Settings and Shortcuts.
 
 ## Getting the app
 
@@ -47,6 +48,8 @@ cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --parallel
 build/nexus_tests
 ```
+
+Set `NEXUS_KEY_PRODUCT` (a Gumroad product id) before the first `cmake` to build a copy that asks for a Gumroad license key; `NEXUS_KEY_SHOP` is the link its *Get a key* button opens. Without them, nothing is locked.
 
 `packaging/make_icons.ps1` remakes every icon from `packaging/logo.webp`.
 

@@ -20,6 +20,7 @@ constexpr PageInfo pages[] = {
     {"Performance", ui::Icon::Speed,
      "Ways to get more frame rate. The graphics switches change your FastFlags, so answering No when Nexus asks skips them."},
     {"Macros", ui::Icon::Keyboard, "Keys and clicks that play for you, per game. Like AutoHotkey, and AutoHotkey scripts work too."},
+    {"Party", ui::Icon::People, "Friends with Nexus join your party with a code, and you all see each other's health over the game."},
     {"Integrations", ui::Icon::Add, "Discord status, game tracking, and apps that start with Roblox."},
     {"Bootstrapper", ui::Icon::Play, "How Nexus starts Roblox."},
     {"Games", ui::Icon::Game, "Pin games to start them straight from Nexus. Games you join show up here too."},
@@ -92,6 +93,30 @@ void account_page(const SettingsView& v, SettingsState& st, SettingsActions& a) 
     }
     ui::list_end();
     ui::note("Double-click a game to play it.", false);
+}
+
+void party_page(const SettingsView& v, SettingsState& st, SettingsActions& a) {
+    if (!v.parties_supported) {
+        ui::note("Parties work on Windows for now.", false);
+        return;
+    }
+    if (v.party_code.empty()) {
+        ui::note("Start a party and tell your friends its code, or type the code a friend gave you. While Roblox is the window in front, "
+                 "each Nexus reads its own player's health off the screen, and the whole party's shows on the left of the game.",
+                 false);
+        if (ui::action_card("Start a party", "Nexus makes a 4-letter code for your friends to join with.", "Start party", true)) a.party_start = true;
+        ui::section("Join a friend's party");
+        if (ui::input_with_button("##party", "Their code, like ABCD", st.party_code, sizeof st.party_code, "Join") && st.party_code[0])
+            a.party_join = std::string(st.party_code);
+        return;
+    }
+    ui::info_card("Party code", "Friends type this on their Party page. Anyone with the code can join, so give it to friends only.",
+                  v.party_code.c_str(), ui::Tone::Signal);
+    if (!v.party_status.empty()) ui::note(v.party_status, v.party_status_error);
+    ui::section("In the party");
+    for (const auto& m : v.party_members) ui::info_card(m.name.c_str(), m.detail, m.health.c_str(), m.tone);
+    if (v.party_members.size() < 2) ui::note("Nobody else yet. Friends show up here when they join.", false);
+    if (ui::action_card("Leave the party", "Your friends stop seeing your health.", "Leave", true)) a.party_leave = true;
 }
 
 void switches(const SettingsView& v, SettingsActions& a, const char* where_to_fix) {
@@ -309,6 +334,7 @@ SettingsActions draw_settings(const SettingsView& v, SettingsState& st) {
             switches(v, a, "on FastFlag Settings");
             break;
         case Page::Macros: macros_page(v, st, a); break;
+        case Page::Party: party_page(v, st, a); break;
         case Page::Integrations: integrations_page(v, st, a); break;
         case Page::Bootstrapper:
             a.toggle_links = ui::toggle_card(

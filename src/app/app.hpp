@@ -15,6 +15,7 @@
 #include <utility>
 #include <vector>
 
+#include "app/party.hpp"
 #include "app/window_host.hpp"
 #include "contracts/commands.hpp"
 #include "core/module_host.hpp"
@@ -53,7 +54,7 @@ public:
     Size min_size() const;                                // smallest window for the screen showing, in points
 
 private:
-    enum class Screen { Home, Settings, Launch };
+    enum class Screen { Home, Settings, Launch, Unlock };
     struct Status {
         bool checked = false;
         std::string installed, latest, error, folder;
@@ -66,6 +67,9 @@ private:
 
     // ---- core (app.cpp)
     void show(Screen s);
+    void begin(std::string link);  // what Nexus was opened with: a Play link, "--settings" or nothing
+    void unlock();                 // the key typed on the unlock screen
+    void check_key(std::string key);
     void ask(std::string link);
     void launch_with(bool flags);
     void start_launch(contracts::cmd::Launch command);
@@ -102,6 +106,8 @@ private:
     void fetch_account_details();
     void fetch_game_icons();
     void disconnect_account();
+    void start_party(const std::string& code);
+    void leave_party();
     void scan_macros();
     void macro_click(const shell::MacroClick& c);
     void start_macros(std::int64_t place_id);
@@ -209,6 +215,15 @@ private:
     platform::DiscordPipe discord_pipe_;
     int discord_nonce_ = 0;
     std::int64_t playing_since_ = 0;
+
+    // The key lock (license.txt)
+    bool locked_ = false, unlock_busy_ = false;
+    std::string unlock_error_;
+    std::string held_link_;  // what Nexus was opened with, for once it's unlocked
+    char key_text_[72] = {};
+
+    // Party: last, so it says goodbye before the rest goes
+    std::shared_ptr<PartyLink> party_;
 };
 
 }  // namespace nexus::app
