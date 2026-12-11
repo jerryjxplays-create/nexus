@@ -61,6 +61,7 @@ void PartyLink::set_status(std::string text, bool error) {
 
 void PartyLink::run() {
     refresh(Clock::now());  // you're in the party from the start
+    Clock::time_point read_at{};  // when the screen last showed a health number
     for (;;) {
         set_status("Connecting to the party server…", false);
         auto connected = platform::connect_websocket(server, server_port, "/mqtt", "mqtt");
@@ -77,8 +78,13 @@ void PartyLink::run() {
         int sent_health = -2;
         bool leaving = false;
         while (ok) {  // MQTT lets a client send before the server has answered CONNECT
-            // Roblox not in front: the screen shows something else, so the last health stands.
-            if (const auto text = platform::read_roblox_hud()) me_.health = party::health_from_text(*text).value_or(-1);
+            // Roblox not in front: the screen shows something else, so the last health stands. It also stands for a few
+            // seconds when a read misses the number, as one now and then does, so the panel doesn't blink to ?.
+            if (const auto text = platform::read_roblox_hud()) {
+                const auto health = party::health_from_text(*text);
+                if (health) read_at = Clock::now();
+                if (health || Clock::now() - read_at > 3s) me_.health = health.value_or(-1);
+            }
             const auto now = Clock::now();
             if (me_.health != sent_health || now - sent_at >= heartbeat) {
                 ok = socket->send(party::mqtt::publish(topic_, party::encode(me_)));

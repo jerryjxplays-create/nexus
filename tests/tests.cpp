@@ -859,6 +859,11 @@ TEST(party_health_is_read_from_screen_words) {
     CHECK(party::health_from_text("S57 % health") == 57);
     CHECK(party::health_from_text("0% POSTURE\n7* HEALTH") == 7);
     CHECK(!party::health_from_text("POSTURE\nHEALTH") && !party::health_from_text("100 HEALTH") && !party::health_from_text("0% POSTURE"));
+    // Read close up, the % can come out as 0/0 or 0/ö.
+    CHECK(party::health_from_text("POSTURE\nHEALTH\n930/\xC3\xB6HEALTH") == 93);
+    CHECK(party::health_from_text("IOO/OHEALTH") == 10 && party::health_from_text("OO/OHEALTH") == 0);
+    CHECK(party::health_from_text("1000/0 HEALTH") == 100 && party::health_from_text("330/\xC3\x96HEALTH") == 33);
+    CHECK(!party::health_from_text("75/0 HEALTH") && !party::health_from_text("0/0 HEALTH"));
 }
 
 TEST(party_mqtt_packets) {

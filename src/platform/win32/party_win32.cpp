@@ -14,6 +14,7 @@
 #include <winrt/Windows.Media.Ocr.h>
 #include <winrt/Windows.Storage.Streams.h>
 
+#include <algorithm>
 #include <atomic>
 #include <cstring>
 #include <mutex>
@@ -83,6 +84,74 @@ struct OcrThread {
         if (SUCCEEDED(com)) CoUninitialize();
     }
 };
+
+// Part of `from`, enlarged `scale` times (GDI's HALFTONE), read by Windows. Black on white suits the HUD band: white words
+// over bars of any colour. A close-up keeps the soft edges, dark on light: its big blocky letters read better that way.
+std::optional<winrt::Windows::Media::Ocr::OcrResult> recognize(const winrt::Windows::Media::Ocr::OcrEngine& engine, HDC from, int x, int y,
+                                                               int w, int h, double scale, bool black_on_white) {
+    const int sw = int(w * scale), sh = int(h * scale);
+    if (w <= 0 || h <= 0 || sw <= 0 || sh <= 0) return std::nullopt;
+    try {
+        winrt::Windows::Storage::Streams::Buffer pixels(std::uint32_t(sw) * std::uint32_t(sh) * 4);
+        const HDC mem = CreateCompatibleDC(from);
+        BITMAPINFO bi{};
+        bi.bmiHeader = {sizeof(BITMAPINFOHEADER), sw, -sh, 1, 32, BI_RGB};
+        void* bits = nullptr;
+        const HBITMAP bmp = CreateDIBSection(mem, &bi, DIB_RGB_COLORS, &bits, nullptr, 0);
+        bool copied = false;
+        if (bmp) {
+            const HGDIOBJ old = SelectObject(mem, bmp);
+            SetStretchBltMode(mem, HALFTONE);
+            SetBrushOrgEx(mem, 0, 0, nullptr);
+            copied = StretchBlt(mem, 0, 0, sw, sh, from, x, y, w, h, SRCCOPY) != 0;
+            GdiFlush();
+            if (copied) {
+                auto* out = pixels.data();
+                const auto* in = static_cast<const unsigned char*>(bits);
+                for (std::size_t i = 0; i < std::size_t(sw) * std::size_t(sh) * 4; i += 4) {
+                    const int lum = (in[i] * 29 + in[i + 1] * 150 + in[i + 2] * 77) >> 8;
+                    out[i] = out[i + 1] = out[i + 2] = std::uint8_t(black_on_white ? (lum > 170 ? 0 : 255) : 255 - lum);
+                    out[i + 3] = 255;
+                }
+            }
+            SelectObject(mem, old);
+            DeleteObject(bmp);
+        }
+        DeleteDC(mem);
+        if (!copied) return std::nullopt;
+        pixels.Length(std::uint32_t(sw) * std::uint32_t(sh) * 4);
+        using namespace winrt::Windows::Graphics::Imaging;
+        return engine.RecognizeAsync(SoftwareBitmap::CreateCopyFromBuffer(pixels, BitmapPixelFormat::Bgra8, sw, sh, BitmapAlphaMode::Premultiplied))
+            .get();
+    } catch (const winrt::hresult_error&) {
+        return std::nullopt;
+    }
+}
+
+// The words on Roblox's HUD; in `from` the client area is w x h at (left, top). Deepwoken-style bars sit in the middle of
+// the lower screen. If the word HEALTH is there, its line is read again close up: at the HUD's size the number in front
+// of it often goes missing (anything but 100%). nullopt when the screen can't be read.
+std::optional<std::string> read_hud(const winrt::Windows::Media::Ocr::OcrEngine& engine, HDC from, int left, int top, int w, int h) {
+    const int bx = left + w * 30 / 100, by = top + h * 75 / 100;
+    const auto band = recognize(engine, from, bx, by, w * 40 / 100, h * 17 / 100, 2, true);
+    if (!band) return std::nullopt;
+    std::string text;
+    const auto add = [&text](const winrt::Windows::Media::Ocr::OcrResult& r) {
+        for (const auto& line : r.Lines()) text += win32::narrow(std::wstring(line.Text())) + "\n";
+    };
+    add(*band);
+    for (const auto& line : band->Lines())
+        for (const auto& word : line.Words()) {
+            if (_wcsicmp(word.Text().c_str(), L"HEALTH") != 0) continue;
+            const auto r = word.BoundingRect();  // in the band's doubled pixels
+            const double x = bx + r.X / 2, y = by + r.Y / 2, ww = r.Width / 2, wh = std::clamp(r.Height / 2.0, 6.0, 40.0);
+            // Two sizes, as each misses a few numbers the other reads; the letters come out about 50 pixels tall.
+            if (const auto a = recognize(engine, from, int(x - ww * 1.7), int(y - wh * 0.6), int(ww * 2.9), int(wh * 2.2), 50 / wh, false)) add(*a);
+            if (const auto b = recognize(engine, from, int(x - ww * 2), int(y - wh), int(ww * 3.2), int(wh * 3), 54 / wh, false)) add(*b);
+            return text;
+        }
+    return text;
+}
 
 // ---------- the panel over Roblox ----------
 
@@ -291,49 +360,10 @@ std::optional<std::string> read_roblox_hud() {
         return std::nullopt;
     thread_local OcrThread ocr;
     if (!ocr.engine) return std::nullopt;  // this PC has no text recognition language
-
-    // Deepwoken-style bars sit in the middle of the lower screen. Their white words read best at twice the size, made black on white.
-    const int x = origin.x + rc.right * 30 / 100, y = origin.y + rc.bottom * 75 / 100, cw = rc.right * 40 / 100, ch = rc.bottom * 17 / 100;
-    const int sw = cw * 2, sh = ch * 2;
-    try {
-        winrt::Windows::Storage::Streams::Buffer pixels(std::uint32_t(sw) * std::uint32_t(sh) * 4);
-        const HDC screen = GetDC(nullptr);
-        const HDC mem = CreateCompatibleDC(screen);
-        BITMAPINFO bi{};
-        bi.bmiHeader = {sizeof(BITMAPINFOHEADER), sw, -sh, 1, 32, BI_RGB};
-        void* bits = nullptr;
-        const HBITMAP bmp = CreateDIBSection(mem, &bi, DIB_RGB_COLORS, &bits, nullptr, 0);
-        bool copied = false;
-        if (bmp) {
-            const HGDIOBJ old = SelectObject(mem, bmp);
-            SetStretchBltMode(mem, HALFTONE);
-            SetBrushOrgEx(mem, 0, 0, nullptr);
-            copied = StretchBlt(mem, 0, 0, sw, sh, screen, x, y, cw, ch, SRCCOPY) != 0;
-            GdiFlush();
-            if (copied) {
-                auto* out = pixels.data();
-                const auto* in = static_cast<const unsigned char*>(bits);
-                for (std::size_t i = 0; i < std::size_t(sw) * std::size_t(sh) * 4; i += 4) {
-                    const int lum = (in[i] * 29 + in[i + 1] * 150 + in[i + 2] * 77) >> 8;
-                    out[i] = out[i + 1] = out[i + 2] = lum > 170 ? 0 : 255;
-                    out[i + 3] = 255;
-                }
-            }
-            SelectObject(mem, old);
-            DeleteObject(bmp);
-        }
-        DeleteDC(mem);
-        ReleaseDC(nullptr, screen);
-        if (!copied) return std::nullopt;
-        pixels.Length(std::uint32_t(sw) * std::uint32_t(sh) * 4);
-        using namespace winrt::Windows::Graphics::Imaging;
-        const auto picture = SoftwareBitmap::CreateCopyFromBuffer(pixels, BitmapPixelFormat::Bgra8, sw, sh, BitmapAlphaMode::Premultiplied);
-        std::string text;
-        for (const auto& line : ocr.engine.RecognizeAsync(picture).get().Lines()) text += win32::narrow(std::wstring(line.Text())) + "\n";
-        return text;
-    } catch (const winrt::hresult_error&) {
-        return std::nullopt;
-    }
+    const HDC screen = GetDC(nullptr);
+    auto text = read_hud(ocr.engine, screen, origin.x, origin.y, rc.right, rc.bottom);
+    ReleaseDC(nullptr, screen);
+    return text;
 }
 
 struct Overlay::Impl {

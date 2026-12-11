@@ -29,6 +29,15 @@ int digit_of(char c) {
     }
 }
 
+// How many characters the % sign ending at i takes: %, now and then *, and close up 0/0 or 0/ö (UTF-8). 0 when it isn't there.
+std::size_t percent_sign(const std::string& up, std::size_t i) {
+    if (i >= 1 && (up[i - 1] == '%' || up[i - 1] == '*')) return 1;
+    std::size_t tail = 0;
+    if (i >= 1 && digit_of(up[i - 1]) == 0) tail = 1;
+    else if (i >= 2 && up[i - 2] == '\xC3' && (up[i - 1] == '\xB6' || up[i - 1] == '\x96')) tail = 2;  // ö, Ö
+    return tail && i >= tail + 2 && up[i - tail - 1] == '/' && digit_of(up[i - tail - 2]) == 0 ? tail + 2 : 0;
+}
+
 }  // namespace
 
 std::string new_code(std::uint32_t random) {
@@ -101,8 +110,9 @@ std::optional<int> health_from_text(std::string_view text) {
     for (auto at = up.find("HEALTH"); at != std::string::npos; at = up.find("HEALTH", at + 1)) {
         auto i = at;
         while (i > 0 && up[i - 1] == ' ') --i;
-        if (i == 0 || (up[i - 1] != '%' && up[i - 1] != '*')) continue;  // * is how it reads % now and then
-        --i;
+        const auto sign = percent_sign(up, i);
+        if (!sign) continue;
+        i -= sign;
         while (i > 0 && up[i - 1] == ' ') --i;
         // Up to three digits before the %; if three make more than 100, the first was a stray letter.
         int digits[3], n = 0;
