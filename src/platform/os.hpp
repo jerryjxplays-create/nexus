@@ -113,16 +113,18 @@ std::optional<std::string> read_roblox_hud();
 struct OverlayRow {
     std::string name;
     int health = -1;  // percent; -1 while unknown
+    bool bar = true;  // false: only the name, as a line of text
 };
-// A small panel on the left of Roblox's window listing these rows. It shows only while Roblox is the window in front,
-// and clicks go through it to the game. Any thread.
+// A small panel over Roblox's window listing these rows, on its left or in its bottom left corner. It shows only while
+// Roblox is the window in front, and clicks go through it to the game. Any thread.
 class Overlay {
 public:
-    Overlay();
+    enum class Where { Left, BottomLeft };  // Left: a third of the way down
+    explicit Overlay(Where where = Where::Left);
     ~Overlay();
     Overlay(const Overlay&) = delete;
     Overlay& operator=(const Overlay&) = delete;
-    void show(std::vector<OverlayRow> rows);  // empty: hidden
+    void show(std::vector<OverlayRow> rows, int seconds = 0);  // empty: hidden; seconds: gone that long after it first shows
 
 private:
     struct Impl;

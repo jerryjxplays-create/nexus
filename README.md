@@ -2,7 +2,7 @@
 
 A launcher for Roblox, for Windows and Mac. Nexus isn't made by Roblox Corporation.
 
-- **Play** asks whether to use your FastFlags, shows a blooming lotus while it starts Roblox, then gets out of the way while you play.
+- **Play** asks whether to use your FastFlags, shows a blooming lotus while it starts Roblox, then gets out of the way while you play. On Windows, each server you join shows where it is (like *Server: Ashburn, Virginia, US*) for 10 seconds at the bottom left of Roblox; Nexus asks ipinfo.io where the server's address is.
 - **Macros, per game:** drop a `.txt` Nexus macro or an `.ahk` AutoHotkey script into a game's folder, or use *Add file* in Settings. Subfolders sort them into categories, picked from a dropdown. A macro works once you give it a key with *Set key*, and only while Roblox is the window in front.
 - **Party (Windows):** start a party on the Party page and give friends its 4-letter code. While Roblox is the window in front, each Nexus reads its own player's health off the screen, and everyone's health shows in a small panel on the left of the game. Parties go through a free public server (HiveMQ), so anyone who guesses a code can see that party's names and health.
 - **Your Roblox account:** connect with just your username (never a password) to see your avatar and favorite games.

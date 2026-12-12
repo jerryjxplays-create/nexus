@@ -86,6 +86,8 @@ core::Result<cmd::Launch::Reply> LaunchModule::run(const cmd::Launch& c) {
             if (auto joined = parse_join_line(line)) {
                 note(Stage::Attach, "joined place " + std::to_string(joined->place_id) + ", server " + joined->server_id);
                 ctx_->events.publish(*joined);
+            } else if (auto server = parse_server_line(line)) {
+                ctx_->events.publish(contracts::evt::ServerConnected{*server});
             }
         });
     });

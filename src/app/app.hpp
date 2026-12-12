@@ -126,6 +126,7 @@ private:
     void start_launch_apps();
     void close_launch_apps();
     void update_discord(std::int64_t place_id);
+    void show_server_place();  // where the game server Roblox just connected to is, over Roblox for a few seconds
     void choose_mod(int index);
     void clear_mod(int index);
     void handle_features(const shell::SettingsActions& a);
@@ -139,8 +140,10 @@ private:
     std::atomic<bool> cancel_ = false;
     std::thread worker_;
     std::vector<std::thread> workers_;
-    std::mutex mutex_;  // guards ui_jobs_
+    std::mutex mutex_;  // guards ui_jobs_ and server_
     std::vector<std::function<void()>> ui_jobs_;
+    std::string server_;  // the address of the game server Roblox connected to last
+    platform::Overlay server_note_{platform::Overlay::Where::BottomLeft};
     Status status_;
 
     Screen screen_ = Screen::Home;

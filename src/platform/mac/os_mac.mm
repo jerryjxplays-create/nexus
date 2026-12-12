@@ -159,9 +159,9 @@ core::Result<std::unique_ptr<WebSocket>> connect_websocket(const std::string&, i
 }
 std::optional<std::string> read_roblox_hud() { return std::nullopt; }
 struct Overlay::Impl {};
-Overlay::Overlay() = default;
+Overlay::Overlay(Where) {}
 Overlay::~Overlay() = default;
-void Overlay::show(std::vector<OverlayRow>) {}
+void Overlay::show(std::vector<OverlayRow>, int) {}
 
 void edit_text(const fs::path& p) {
     @autoreleasepool {

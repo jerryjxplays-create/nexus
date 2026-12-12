@@ -10,6 +10,7 @@
 #include "app/app.hpp"
 #include "app/files.hpp"
 #include "app/image_util.hpp"
+#include "modules/launch/link_parser.hpp"
 #include "modules/tweaks/basic_settings.hpp"
 #include "modules/tweaks/tweaks.hpp"
 #include "modules/update/update.hpp"
@@ -540,6 +541,24 @@ void App::update_discord(std::int64_t place_id) {
     std::string game = game_name(experiences_, favorites_, place_id);
     if (game.empty()) game = "a game";
     discord_pipe_.send(1, tweaks::discord_activity(platform::own_pid(), game, place_id, playing_since_, ++discord_nonce_));
+}
+
+// ---------- where the server is ----------
+
+void App::show_server_place() {
+#ifdef _WIN32  // the panel over Roblox is Windows only (platform::Overlay)
+    std::string address;
+    {
+        std::lock_guard lock(mutex_);
+        address = server_;
+    }
+    background([this, address] {
+        // ipinfo.io's free lookup, no account needed. The address is from Roblox's log: only digits and dots.
+        const auto answer = platform::https_get("ipinfo.io", "/" + address + "/json");
+        const auto place = answer ? launch::server_place(answer.value()) : std::string();
+        if (!place.empty()) server_note_.show({{"Server: " + place, -1, false}}, 10);
+    });
+#endif
 }
 
 // ---------- mods ----------

@@ -17,6 +17,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <cmath>
 #include <cstring>
 #include <mutex>
@@ -214,8 +215,9 @@ void draw_panel(HDC dc, int w, int h, const std::vector<OverlayRow>& rows, doubl
         const auto& r = rows[std::size_t(i)];
         const int top = pad + i * row, mid = top + row / 2;
         SetTextColor(mem, RGB(235, 235, 240));
-        RECT name{pad, top, pad + name_w, top + row};
+        RECT name{pad, top, r.bar ? pad + name_w : w - pad, top + row};
         DrawTextW(mem, widen(r.name).c_str(), -1, &name, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
+        if (!r.bar) continue;
         const RECT bar{pad + name_w + px(6), mid - px(5), w - pad - pct_w, mid + px(5)};
         fill(bar, RGB(55, 55, 62));
         if (r.health >= 0) {
@@ -236,7 +238,7 @@ void draw_panel(HDC dc, int w, int h, const std::vector<OverlayRow>& rows, doubl
 
 class OverlayWindow {
 public:
-    OverlayWindow() : thread_([this] { run(); }) {}
+    explicit OverlayWindow(Overlay::Where where) : where_(where), thread_([this] { run(); }) {}
     ~OverlayWindow() {
         {
             std::lock_guard lock(mutex_);
@@ -248,9 +250,11 @@ public:
     OverlayWindow(const OverlayWindow&) = delete;
     OverlayWindow& operator=(const OverlayWindow&) = delete;
 
-    void show(std::vector<OverlayRow> rows) {
+    void show(std::vector<OverlayRow> rows, int seconds) {
         std::lock_guard lock(mutex_);
         rows_ = std::move(rows);
+        seconds_ = seconds;
+        until_ = {};
         if (hwnd_) PostMessageW(hwnd_, WM_APP, 0, 0);
     }
 
@@ -307,10 +311,6 @@ private:
     }
 
     void place(HWND self) {
-        {
-            std::lock_guard lock(mutex_);
-            drawn_ = rows_;
-        }
         const HWND front = GetForegroundWindow();
         if (front != front_) {  // checking the process is slow; the window in front rarely changes
             front_ = front;
@@ -318,29 +318,61 @@ private:
         }
         RECT rc{};
         POINT origin{};
-        if (drawn_.empty() || !front_is_roblox_ || IsIconic(front) || !GetClientRect(front, &rc) || !ClientToScreen(front, &origin)) {
+        const bool over_roblox = front_is_roblox_ && !IsIconic(front) && GetClientRect(front, &rc) && ClientToScreen(front, &origin);
+        {
+            std::lock_guard lock(mutex_);
+            const auto now = Clock::now();
+            if (over_roblox && seconds_ > 0 && !rows_.empty() && until_ == Clock::time_point{})
+                until_ = now + std::chrono::seconds(seconds_);  // from when it's first on screen
+            if (until_ != Clock::time_point{} && now >= until_) rows_.clear();
+            drawn_ = rows_;
+        }
+        if (drawn_.empty() || !over_roblox) {
             ShowWindow(self, SW_HIDE);
             return;
         }
         scale_ = GetDpiForWindow(front) / 96.0;
-        const int margin = int(12 * scale_ + 0.5);
-        // The left edge, a third of the way down: clear of Roblox's buttons, the quest list and the bars at the bottom.
-        SetWindowPos(self, HWND_TOPMOST, origin.x + margin, origin.y + rc.bottom * 35 / 100, int(250 * scale_ + 0.5),
-                     panel_height(drawn_.size(), scale_), SWP_NOACTIVATE | SWP_SHOWWINDOW);
+        const int margin = int(12 * scale_ + 0.5), w = width(self), h = panel_height(drawn_.size(), scale_);
+        // Left: a third of the way down, clear of Roblox's buttons, the quest list and the bars at the bottom.
+        const int y = where_ == Overlay::Where::Left ? rc.bottom * 35 / 100 : rc.bottom - margin - h;
+        SetWindowPos(self, HWND_TOPMOST, origin.x + margin, origin.y + y, w, h, SWP_NOACTIVATE | SWP_SHOWWINDOW);
         InvalidateRect(self, nullptr, FALSE);
     }
 
-    void paint(HDC dc, int w, int h) {
+    // Health bars take a set width; lines of text only, as wide as the longest.
+    int width(HWND self) {
+        if (std::ranges::any_of(drawn_, [](const OverlayRow& r) { return r.bar; })) return int(250 * scale_ + 0.5);
+        const HDC dc = GetDC(self);
+        const HGDIOBJ old = SelectObject(dc, font());
+        LONG widest = 0;
+        for (const auto& r : drawn_) {
+            const auto text = widen(r.name);
+            SIZE size{};
+            GetTextExtentPoint32W(dc, text.c_str(), int(text.size()), &size);
+            widest = std::max(widest, size.cx);
+        }
+        SelectObject(dc, old);
+        ReleaseDC(self, dc);
+        return int(widest) + 2 * int(8 * scale_ + 0.5);  // draw_panel's padding on both sides
+    }
+
+    HFONT font() {
         if (!font_ || font_scale_ != scale_) {
             if (font_) DeleteObject(font_);
             font_ = panel_font(scale_);
             font_scale_ = scale_;
         }
-        draw_panel(dc, w, h, drawn_, scale_, font_);
+        return font_;
     }
 
-    std::mutex mutex_;  // guards rows_, quit_, hwnd_
+    void paint(HDC dc, int w, int h) { draw_panel(dc, w, h, drawn_, scale_, font()); }
+
+    using Clock = std::chrono::steady_clock;
+    const Overlay::Where where_;
+    std::mutex mutex_;  // guards rows_, seconds_, until_, quit_, hwnd_
     std::vector<OverlayRow> rows_;
+    int seconds_ = 0;
+    Clock::time_point until_{};
     bool quit_ = false;
     HWND hwnd_ = nullptr;
     // the window's own thread only
@@ -400,11 +432,12 @@ std::optional<std::string> read_roblox_hud() {
 }
 
 struct Overlay::Impl {
+    explicit Impl(Overlay::Where where) : window(where) {}
     OverlayWindow window;
 };
 
-Overlay::Overlay() : impl_(std::make_unique<Impl>()) {}
+Overlay::Overlay(Where where) : impl_(std::make_unique<Impl>(where)) {}
 Overlay::~Overlay() = default;
-void Overlay::show(std::vector<OverlayRow> rows) { impl_->window.show(std::move(rows)); }
+void Overlay::show(std::vector<OverlayRow> rows, int seconds) { impl_->window.show(std::move(rows), seconds); }
 
 }  // namespace nexus::platform

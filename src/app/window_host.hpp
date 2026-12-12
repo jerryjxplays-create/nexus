@@ -10,6 +10,7 @@ enum class Msg {
     Hide,      // Roblox is up: get out of the way
     Done,      // the launch ended; arg: 0 stopped with an error, 1 Roblox closed, 2 cancelled
     Joined,    // arg: the place id of the game joined
+    Server,    // Roblox connected to a game server (App keeps its address)
 };
 
 // The window the app draws in. main.cpp implements it with Win32, main_mac.mm with Cocoa.

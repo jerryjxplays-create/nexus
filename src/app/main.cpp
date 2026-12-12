@@ -224,7 +224,7 @@ LRESULT CALLBACK wnd_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             PostQuitMessage(0);
             return 0;
         default:
-            if (msg > WM_APP && msg <= WM_APP + UINT(nexus::app::Msg::Joined) && g_app) {
+            if (msg > WM_APP && msg <= WM_APP + UINT(nexus::app::Msg::Server) && g_app) {
                 g_app->on_message(nexus::app::Msg(msg - WM_APP), std::int64_t(lp));
                 return 0;
             }

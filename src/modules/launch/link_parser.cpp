@@ -5,6 +5,8 @@
 #include <regex>
 #include <string>
 
+#include "core/json_peek.hpp"
+
 namespace nexus::launch {
 
 namespace {
@@ -122,6 +124,25 @@ std::optional<contracts::evt::GameJoined> parse_join_line(std::string_view line)
     std::match_results<std::string_view::const_iterator> m;
     if (!std::regex_search(line.begin(), line.end(), m, re)) return std::nullopt;
     return contracts::evt::GameJoined{std::stoll(m[2].str()), m[1].str(), m[3].str()};
+}
+
+std::optional<std::string> parse_server_line(std::string_view line) {
+    if (line.find("serverId: ") == std::string_view::npos) return std::nullopt;  // most lines: skip the regex
+    static const std::regex re(R"(serverId: (\d{1,3}(?:\.\d{1,3}){3})\|\d+)");
+    std::match_results<std::string_view::const_iterator> m;
+    if (!std::regex_search(line.begin(), line.end(), m, re)) return std::nullopt;
+    return m[1].str();
+}
+
+std::string server_place(const std::string& ipinfo_json) {
+    std::string out, last;
+    for (const char* key : {"city", "region", "country"}) {
+        const auto part = core::json_string_field(ipinfo_json, key).value_or("");
+        if (part.empty() || part == last) continue;  // "Singapore, Singapore" once is enough
+        out += (out.empty() ? "" : ", ") + part;
+        last = part;
+    }
+    return out;
 }
 
 }  // namespace nexus::launch

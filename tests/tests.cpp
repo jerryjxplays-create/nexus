@@ -261,6 +261,16 @@ TEST(join_line_parses) {
     auto j = launch::parse_join_line("2026-12-08T21:36:38.188Z,4548.188965,b6c0,6 [FLog::Output] ! Joining game 'abc-123' place 1818 at 128.116.1.2");
     CHECK(j && j->place_id == 1818 && j->server_id == "abc-123" && j->address == "128.116.1.2");
     CHECK(!launch::parse_join_line("unrelated line"));
+    CHECK(launch::parse_server_line("2026-12-08T21:36:39.201Z,4549.201965,b6c0,6 [FLog::Network] serverId: 128.116.1.2|51670") == "128.116.1.2");
+    CHECK(!launch::parse_server_line("[FLog::Network] UDMUX Address = 128.116.1.2, Port = 51670 | RCC Server Address = 10.0.0.1, Port = 51670"));
+    CHECK(!launch::parse_server_line("serverId: 128.116.1.2/x|51670") && !launch::parse_server_line("serverId: example.com|51670"));
+}
+
+TEST(server_place_reads_ipinfo) {
+    CHECK(launch::server_place(R"({"ip": "128.116.0.1", "city": "Ashburn", "region": "Virginia", "country": "US", "org": "AS22697 Roblox"})") ==
+          "Ashburn, Virginia, US");
+    CHECK(launch::server_place(R"({"city": "Singapore", "region": "Singapore", "country": "SG"})") == "Singapore, SG");
+    CHECK(launch::server_place(R"({"ip": "10.0.0.1", "bogon": true})").empty());
 }
 
 // ---------- the whole pre-flight sequence, on the fake platform ----------
@@ -270,6 +280,7 @@ struct Rig {
     core::ModuleHost kernel{[](std::string_view, std::string_view) {}};
     std::vector<c::evt::StageChanged> stages;
     std::vector<c::evt::GameJoined> joins;
+    std::vector<std::string> servers;
 
     Rig() {
         flags::FlagCatalog catalog;
@@ -288,6 +299,7 @@ struct Rig {
         CHECK(kernel.start_all().ok());
         kernel.events().subscribe<c::evt::StageChanged>([this](const c::evt::StageChanged& e) { stages.push_back(e); });
         kernel.events().subscribe<c::evt::GameJoined>([this](const c::evt::GameJoined& e) { joins.push_back(e); });
+        kernel.events().subscribe<c::evt::ServerConnected>([this](const c::evt::ServerConnected& e) { servers.push_back(e.address); });
     }
 
     core::Result<c::cmd::Launch::Reply> launch(bool skip_verify = false, const char* link = player_link) {
@@ -301,7 +313,7 @@ TEST(preflight_runs_every_stage_and_restores_flags) {
     rig.host.installed = "v1";
     rig.host.latest = "v2";
     rig.host.settings = "{\"Mine\": true}\n";
-    rig.host.log_lines = {"noise", "! Joining game 'abc-123' place 1818 at 128.116.1.2"};
+    rig.host.log_lines = {"noise", "! Joining game 'abc-123' place 1818 at 10.0.0.7", "[FLog::Network] serverId: 128.116.1.2|51670"};
 
     CHECK(rig.launch().ok());
     CHECK((rig.host.installs == std::vector<std::string>{"v2"}));
@@ -309,6 +321,7 @@ TEST(preflight_runs_every_stage_and_restores_flags) {
     CHECK(rig.host.settings == "{\"Mine\": true}\n");  // Stand down put the user's file back
     CHECK(rig.host.started_links.size() == 1 && rig.host.started_links[0] == player_link);
     CHECK(rig.joins.size() == 1 && rig.joins[0].server_id == "abc-123");
+    CHECK((rig.servers == std::vector<std::string>{"128.116.1.2"}));
 
     auto st = rig.state();
     for (auto s : st->stages) CHECK(s == c::StageStatus::Done);

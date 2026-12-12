@@ -109,6 +109,13 @@ App::App(WindowHost& window, std::string link) : window_(window), data_(platform
         if (e.stage == c::Stage::Ignite && e.status == c::StageStatus::Done) window_.post(Msg::Hide);
     });
     kernel_.events().subscribe<c::evt::GameJoined>([this](const c::evt::GameJoined& e) { window_.post(Msg::Joined, e.place_id); });
+    kernel_.events().subscribe<c::evt::ServerConnected>([this](const c::evt::ServerConnected& e) {
+        {
+            std::lock_guard lock(mutex_);
+            server_ = e.address;
+        }
+        window_.post(Msg::Server);
+    });
 
     check_for_update();
     load_settings();
@@ -292,6 +299,9 @@ void App::on_message(Msg m, std::int64_t arg) {
             if (activity_) remember(arg, {});
             start_macros(arg);
             update_discord(arg);
+            break;
+        case Msg::Server:
+            show_server_place();
             break;
         case Msg::Wake:
             break;  // the loop draws a frame after any message

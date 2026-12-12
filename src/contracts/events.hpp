@@ -16,4 +16,9 @@ struct GameJoined {
     std::string address;
 };
 
+// Roblox connected to a game server at this public address (GameJoined's is often one inside Roblox's own network).
+struct ServerConnected {
+    std::string address;
+};
+
 }  // namespace nexus::contracts::evt
