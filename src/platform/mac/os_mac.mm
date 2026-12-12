@@ -7,11 +7,13 @@
 #import <ImageIO/ImageIO.h>
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 
+#include <CommonCrypto/CommonHMAC.h>
 #include <signal.h>
 #include <spawn.h>
 #include <sys/socket.h>
 #include <sys/un.h>
 #include <unistd.h>
+#include <uuid/uuid.h>
 
 #include <algorithm>
 #include <atomic>
@@ -100,6 +102,27 @@ std::string utf8(const fs::path& p) {
 }
 
 int own_pid() { return int(getpid()); }
+
+std::string machine_id() {
+    uuid_t id{};
+    const timespec wait{5, 0};
+    if (gethostuuid(id, &wait) != 0) return {};
+    uuid_string_t text{};
+    uuid_unparse_upper(id, text);
+    return text;
+}
+
+std::string hmac_sha256(const std::string& key, const std::string& message) {
+    unsigned char mac[CC_SHA256_DIGEST_LENGTH];
+    CCHmac(kCCHmacAlgSHA256, key.data(), key.size(), message.data(), message.size(), mac);
+    static const char digits[] = "0123456789abcdef";
+    std::string hex;
+    for (const unsigned char b : mac) {
+        hex += digits[b >> 4];
+        hex += digits[b & 15];
+    }
+    return hex;
+}
 
 core::Result<std::string> https_get(const std::string& host, const std::string& path) { return request(host, path, nullptr); }
 

@@ -94,7 +94,7 @@ if(WIN32)
   target_include_directories(nexus_platform_win32 PRIVATE third_party/nvapi)
   # windowsapp: Windows' own text recognition (Windows.Media.Ocr), which parties read health with; nexus_features: the
   # party module's plain logic, which reads the health bar's pixels.
-  target_link_libraries(nexus_platform_win32 PUBLIC nexus_core nexus_features winhttp advapi32 ole32 shell32 uuid windowscodecs winmm windowsapp)
+  target_link_libraries(nexus_platform_win32 PUBLIC nexus_core nexus_features winhttp advapi32 ole32 shell32 uuid windowscodecs winmm windowsapp bcrypt)
   nexus_warnings(nexus_platform_win32)
 
   add_executable(nexus WIN32 src/app/main.cpp src/app/app.cpp src/app/features.cpp src/app/party.cpp packaging/windows/nexus.rc)
@@ -138,6 +138,8 @@ if(TARGET nexus)
   # The key lock: the Gumroad product whose license keys unlock Nexus, and the page that sells them (app/app.cpp).
   # Unset, Nexus asks for no key.
   target_compile_definitions(nexus PRIVATE "NEXUS_KEY_PRODUCT=\"$ENV{NEXUS_KEY_PRODUCT}\"" "NEXUS_KEY_SHOP=\"$ENV{NEXUS_KEY_SHOP}\"")
+  # A secret made up for each build on GitHub (build.yml), never saved, that seals license.txt.
+  target_compile_definitions(nexus PRIVATE "NEXUS_KEY_SEAL=\"$ENV{NEXUS_KEY_SEAL}\"")
 endif()
 
 enable_testing()

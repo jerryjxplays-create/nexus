@@ -27,11 +27,15 @@ Saved parse_saved(const std::string& text) {
         if (!line.empty() && line.back() == '\r') line.pop_back();
         if (line.starts_with("key=")) s.key = clean_key(line.substr(4)).value_or("");
         else if (line.starts_with("checked=")) s.checked = std::strtoll(line.c_str() + 8, nullptr, 10);
+        else if (line.starts_with("machine=")) s.machine = line.substr(8);
+        else if (line.starts_with("seal=")) s.seal = line.substr(5);
     }
     return s;
 }
 
-std::string format_saved(const Saved& s) { return "key=" + s.key + "\nchecked=" + std::to_string(s.checked) + "\n"; }
+std::string format_saved(const Saved& s) {
+    return "key=" + s.key + "\nchecked=" + std::to_string(s.checked) + "\nmachine=" + s.machine + "\nseal=" + s.seal + "\n";
+}
 
 bool still_good(const Saved& s, std::int64_t now) {
     constexpr std::int64_t day = 24 * 60 * 60;

@@ -21,6 +21,10 @@ namespace nexus::platform {
 std::filesystem::path data_dir();
 std::string utf8(const std::filesystem::path& p);  // for showing a path to people
 int own_pid();
+// A fixed id for this computer (Windows' MachineGuid, a Mac's hardware UUID); empty when it can't be read.
+std::string machine_id();
+// HMAC-SHA256 of `message` keyed with `key`, as 64 lowercase hex digits.
+std::string hmac_sha256(const std::string& key, const std::string& message);
 
 // HTTPS with 5 s timeouts and answers up to 4 MB; an error unless the answer is HTTP 200 (code "not_found" for 404).
 core::Result<std::string> https_get(const std::string& host, const std::string& path);

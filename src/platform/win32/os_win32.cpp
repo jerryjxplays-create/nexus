@@ -2,6 +2,7 @@
 
 #include "platform/win32/win32_util.hpp"
 
+#include <bcrypt.h>
 #include <shellapi.h>
 #include <shlobj.h>
 #include <shobjidl.h>
@@ -183,6 +184,29 @@ fs::path data_dir() {
 std::string utf8(const fs::path& p) { return narrow(p.wstring()); }
 
 int own_pid() { return int(GetCurrentProcessId()); }
+
+std::string machine_id() {
+    wchar_t id[64] = {};
+    DWORD size = sizeof id;
+    if (RegGetValueW(HKEY_LOCAL_MACHINE, L"SOFTWARE\\Microsoft\\Cryptography", L"MachineGuid", RRF_RT_REG_SZ | RRF_SUBKEY_WOW6464KEY,
+                     nullptr, id, &size) != ERROR_SUCCESS)
+        return {};
+    return narrow(id);
+}
+
+std::string hmac_sha256(const std::string& key, const std::string& message) {
+    unsigned char mac[32];
+    if (!BCRYPT_SUCCESS(BCryptHash(BCRYPT_HMAC_SHA256_ALG_HANDLE, (PUCHAR)key.data(), ULONG(key.size()), (PUCHAR)message.data(),
+                                   ULONG(message.size()), mac, sizeof mac)))
+        return {};
+    static const char digits[] = "0123456789abcdef";
+    std::string hex;
+    for (const unsigned char b : mac) {
+        hex += digits[b >> 4];
+        hex += digits[b & 15];
+    }
+    return hex;
+}
 
 core::Result<std::string> https_get(const std::string& host, const std::string& path) { return request(host, path, {}); }
 

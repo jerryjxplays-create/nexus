@@ -9,10 +9,12 @@
 // The app sends the request (app/app.cpp); this part is plain logic, so the tests can run it.
 namespace nexus::license {
 
-// license.txt: the key, and when Gumroad last said it was good (Unix seconds).
+// license.txt: the key, when Gumroad last said it was good (Unix seconds), the PC it's on, and the app's seal over all
+// three (app/app.cpp), so a copied or edited file doesn't count.
 struct Saved {
     std::string key;
     std::int64_t checked = 0;
+    std::string machine, seal;
 };
 Saved parse_saved(const std::string& text);
 std::string format_saved(const Saved& s);

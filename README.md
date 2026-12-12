@@ -2,6 +2,8 @@
 
 A launcher for Roblox, for Windows and Mac. Nexus isn't made by Roblox Corporation.
 
+**[Get Nexus on Gumroad](https://jerryjxplays.gumroad.com/l/nexus)**
+
 - **Play** asks whether to use your FastFlags, shows a blooming lotus while it starts Roblox, then gets out of the way while you play. On Windows, each server you join shows where it is (like *Server: Ashburn, Virginia, US*) for 10 seconds at the bottom left of Roblox; Nexus asks ipinfo.io where the server's address is.
 - **Macros, per game:** drop a `.txt` Nexus macro or an `.ahk` AutoHotkey script into a game's folder, or use *Add file* in Settings. Subfolders sort them into categories, picked from a dropdown. A macro works once you give it a key with *Set key*, and only while Roblox is the window in front.
 - **Party (Windows):** start a party on the Party page and give friends its 4-letter code. While Roblox is the window in front, each Nexus reads its own player's health off the screen, and everyone's health shows in a small panel on the left of the game. Parties go through a free public server (HiveMQ), so anyone who guesses a code can see that party's names and health.
@@ -10,12 +12,7 @@ A launcher for Roblox, for Windows and Mac. Nexus isn't made by Roblox Corporati
 
 ## Getting the app
 
-Download it straight from GitHub, from the repo's **Releases** page (on the right of its front page):
-
-- **Mac:** [Nexus-Mac.zip](../../releases/latest/download/Nexus-Mac.zip)
-- **Windows:** [nexus.exe](../../releases/latest/download/nexus.exe)
-
-Each push to `main` replaces them with the newest build, once both apps have built and passed their tests.
+Nexus is sold on [Gumroad](https://jerryjxplays.gumroad.com/l/nexus). After you buy it, Gumroad emails you a license key, and the Windows and Mac downloads are on the product's page in your Gumroad library. The first time Nexus opens, it asks for the key. One key works on up to 5 PCs.
 
 On a Mac (macOS 11 or newer, Apple silicon or Intel):
 
@@ -28,30 +25,6 @@ On a Mac, NVIDIA settings, Preset Mods and Shortcuts are Windows-only, and Roblo
 On Windows, open `nexus.exe` (if Windows says it protected your PC: **More info**, then **Run anyway**). Nexus keeps itself up to date wherever you keep it: when there's a newer build, it downloads it while you use Nexus and switches to it the next time you open Nexus. Shortcuts and Play buttons open a copy Nexus keeps in `%LOCALAPPDATA%\Nexus`, which updates itself the same way.
 
 If your antivirus (Avast, for example) sandboxes or warns about Nexus: Nexus is new and isn't signed (signing costs money every year), so antivirus apps don't know it yet. Telling yours to trust `%LOCALAPPDATA%\Nexus\nexus.exe` stops that, updates included.
-
-## Building it yourself
-
-Only for changing Nexus's code: you don't need this to use Nexus. The commands run in a copy of this repo, with these tools installed.
-
-Windows, with Visual Studio 2022 or newer (C++ workload) and CMake 3.24 or newer:
-
-```
-cmake -S . -B build -A x64
-cmake --build build --config Release
-build\Release\nexus_tests.exe
-```
-
-Mac, with Xcode's command line tools and CMake:
-
-```
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
-cmake --build build --parallel
-build/nexus_tests
-```
-
-Set `NEXUS_KEY_PRODUCT` (a Gumroad product id) before the first `cmake` to build a copy that asks for a Gumroad license key; `NEXUS_KEY_SHOP` is the link its *Get a key* button opens. Without them, nothing is locked.
-
-`packaging/make_icons.ps1` remakes every icon from `packaging/logo.webp`.
 
 ## Made with
 

@@ -55,8 +55,21 @@ std::string plural(std::size_t n, const char* word) { return std::to_string(n) +
 // build (CMakeLists.txt); while the product is empty, Nexus asks for no key.
 constexpr const char* key_product = NEXUS_KEY_PRODUCT;
 constexpr const char* key_shop = NEXUS_KEY_SHOP;
+constexpr const char* key_seal = NEXUS_KEY_SEAL;  // made up afresh for each build (build.yml), so no one knows it
 
 std::int64_t unix_now() { return std::int64_t(std::time(nullptr)); }
+
+// license.txt is tied to this PC and sealed by this build: copied to another PC it counts as a new one, and an edited
+// file, or one from before an update, needs Gumroad's yes again before Nexus opens.
+std::string this_pc() { return platform::hmac_sha256("nexus-pc", platform::machine_id()); }
+std::string seal_of(const license::Saved& s) {
+    return platform::hmac_sha256(std::string("nexus-key:") + key_seal, s.key + "\n" + std::to_string(s.checked) + "\n" + s.machine);
+}
+std::string sealed(const std::string& key) {
+    license::Saved s{key, unix_now(), this_pc(), {}};
+    s.seal = seal_of(s);
+    return license::format_saved(s);
+}
 
 license::Verdict ask_gumroad(const std::string& key, bool count) {
     const auto r = platform::https_post_json("api.gumroad.com", "/v2/licenses/verify", license::verify_body(key_product, key, count));
@@ -146,9 +159,11 @@ App::App(WindowHost& window, std::string link) : window_(window), data_(platform
 
     if (key_product[0]) {
         const auto saved = license::parse_saved(read_file(data_ / "license.txt"));
-        locked_ = !license::still_good(saved, unix_now());
+        const bool here = !saved.key.empty() && saved.machine == this_pc();
+        locked_ = !(here && !saved.seal.empty() && saved.seal == seal_of(saved) && license::still_good(saved, unix_now()));
         std::snprintf(key_text_, sizeof key_text_, "%s", saved.key.c_str());
         if (!locked_) check_key(saved.key);
+        else if (here) unlock();  // its key, asked about again: after an update, an edit, or too long offline
     }
     if (locked_) {
         held_link_ = std::move(link);
@@ -167,14 +182,15 @@ void App::begin(std::string link) {
     }
 }
 
-// A key new to this PC counts as one use (license::max_uses); the one it unlocked with before doesn't.
+// A key new to this PC counts as one use (license::max_uses); the one it unlocked with here before doesn't.
 void App::unlock() {
     const auto key = license::clean_key(key_text_);
     if (!key) {
         unlock_error_ = "That doesn't look like a key. Copy it from your purchase email and paste it here.";
         return;
     }
-    const bool count = *key != license::parse_saved(read_file(data_ / "license.txt")).key;
+    const auto saved = license::parse_saved(read_file(data_ / "license.txt"));
+    const bool count = *key != saved.key || saved.machine != this_pc();
     unlock_busy_ = true;
     unlock_error_.clear();
     background([this, key = *key, count] {
@@ -186,7 +202,7 @@ void App::unlock() {
                 unlock_error_ = verdict.why;
                 return;
             }
-            if (!write_file(data_ / "license.txt", license::format_saved({key, unix_now()})))
+            if (!write_file(data_ / "license.txt", sealed(key)))
                 say("Couldn't save your key, so Nexus asks for it again next time.", true);
             locked_ = false;
             begin(std::exchange(held_link_, {}));
@@ -202,7 +218,7 @@ void App::check_key(std::string key) {
         if (!verdict.ok && verdict.why.empty()) return;
         on_ui([this, key, verdict] {
             if (verdict.ok) {
-                write_file(data_ / "license.txt", license::format_saved({key, unix_now()}));
+                write_file(data_ / "license.txt", sealed(key));
                 return;
             }
             std::error_code ec;

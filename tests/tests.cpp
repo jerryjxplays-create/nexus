@@ -815,6 +815,8 @@ TEST(license_file_round_trips_and_expires) {
     using namespace license;
     const auto s = parse_saved(format_saved({"ABCD1234-EF567890", 1000}));
     CHECK(s.key == "ABCD1234-EF567890" && s.checked == 1000);
+    const auto t = parse_saved(format_saved({"ABCD1234", 5, "0a1b", "c2d3"}));
+    CHECK(t.machine == "0a1b" && t.seal == "c2d3");
     CHECK(parse_saved("key=bad\"key\r\nchecked=5\r\n").key.empty());  // a hand-edited file can't slip quotes into the request
     constexpr std::int64_t day = 86400;
     CHECK(still_good({"ABCD1234", 0}, 13 * day));
