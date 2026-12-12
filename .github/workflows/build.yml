@@ -17,9 +17,10 @@ concurrency:
   cancel-in-progress: true
 
 # The Gumroad product whose license keys unlock Nexus, and the page that sells them (CMakeLists.txt).
+# The page is the product's gumroad.com/l/ address, which keeps working when the shop is renamed.
 env:
   NEXUS_KEY_PRODUCT: "DDooBm1rqb3bmrE8SlZ_Xg=="
-  NEXUS_KEY_SHOP: "https://jerryjxplays.gumroad.com/l/nexus"
+  NEXUS_KEY_SHOP: "https://gumroad.com/l/jnpqzw"
 
 defaults:
   run:

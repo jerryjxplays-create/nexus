@@ -2,7 +2,9 @@
 
 A launcher for Roblox, for Windows and Mac. Nexus isn't made by Roblox Corporation.
 
-**[Get Nexus on Gumroad](https://jerryjxplays.gumroad.com/l/nexus)**
+**[Get Nexus on Gumroad](https://gumroad.com/l/jnpqzw)**
+
+<img src="docs/launcher.png" height="260" alt="The Nexus launcher, with Play and Studio buttons"> <img src="docs/settings.png" height="260" alt="Nexus Settings, on the Performance page">
 
 - **Play** asks whether to use your FastFlags, shows a blooming lotus while it starts Roblox, then gets out of the way while you play. On Windows, each server you join shows where it is (like *Server: Ashburn, Virginia, US*) for 10 seconds at the bottom left of Roblox; Nexus asks ipinfo.io where the server's address is.
 - **Macros, per game:** drop a `.txt` Nexus macro or an `.ahk` AutoHotkey script into a game's folder, or use *Add file* in Settings. Subfolders sort them into categories, picked from a dropdown. A macro works once you give it a key with *Set key*, and only while Roblox is the window in front.
@@ -12,7 +14,7 @@ A launcher for Roblox, for Windows and Mac. Nexus isn't made by Roblox Corporati
 
 ## Getting the app
 
-Nexus is sold on [Gumroad](https://jerryjxplays.gumroad.com/l/nexus). After you buy it, Gumroad emails you a license key, and the Windows and Mac downloads are on the product's page in your Gumroad library. The first time Nexus opens, it asks for the key. One key works on up to 5 PCs.
+Nexus is sold on [Gumroad](https://gumroad.com/l/jnpqzw). After you buy it, Gumroad emails you a license key, and the Windows and Mac downloads are on the product's page in your Gumroad library. The first time Nexus opens, it asks for the key. One key works on up to 5 PCs.
 
 On a Mac (macOS 11 or newer, Apple silicon or Intel):
 
