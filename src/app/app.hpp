@@ -197,6 +197,7 @@ private:
     int macro_run_ = 0;              // changes whenever macros stop, so a late lookup can't start old ones
     std::unordered_map<std::int64_t, std::int64_t> universes_;  // place id -> its game (universe) id
     bool macros_allowed_ = true;
+    bool screen_allowed_ = true;  // parties can read your health off the screen
 
     // NVIDIA
     bool nvidia_busy_ = false, nvidia_ready_ = false, nvidia_asked_ = false;

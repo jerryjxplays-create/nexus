@@ -96,7 +96,7 @@ private:
     std::intptr_t handle_;
 };
 
-// ---- Parties (app/party.cpp). Windows only for now: on a Mac there's no connection and the rest does nothing.
+// ---- Parties (app/party.cpp): win32/party_win32.cpp and mac/party_mac.mm.
 
 class WebSocket {
 public:
@@ -113,6 +113,7 @@ core::Result<std::unique_ptr<WebSocket>> connect_websocket(const std::string& ho
 // recognition, then how full the health bar there is, as "N% HEALTH", for when the words' number can't be read.
 // nullopt unless Roblox is the window in front. Takes a few dozen milliseconds: workers only.
 std::optional<std::string> read_roblox_hud();
+bool screen_allowed();  // macOS: Nexus may record the screen, which read_roblox_hud needs. The first call asks for it.
 
 struct OverlayRow {
     std::string name;

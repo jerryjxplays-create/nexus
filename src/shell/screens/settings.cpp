@@ -96,10 +96,7 @@ void account_page(const SettingsView& v, SettingsState& st, SettingsActions& a) 
 }
 
 void party_page(const SettingsView& v, SettingsState& st, SettingsActions& a) {
-    if (!v.parties_supported) {
-        ui::note("Parties work on Windows for now.", false);
-        return;
-    }
+    if (!v.party_note.empty()) ui::note(v.party_note, false);
     if (v.party_code.empty()) {
         ui::note("Start a party and tell your friends its code, or type the code a friend gave you. While Roblox is the window in front, "
                  "each Nexus reads its own player's health off the screen, and the whole party's shows on the left of the game.",

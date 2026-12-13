@@ -223,6 +223,7 @@ void App::fetch_account_details() {
 void App::start_party(const std::string& code) {
     const std::string name = !account_.display_name.empty() ? account_.display_name : !account_.name.empty() ? account_.name : "Player";
     leave_party();
+    screen_allowed_ = platform::screen_allowed();
     party_ = std::make_shared<PartyLink>(code, name, [this] { window_.post(Msg::Wake); });
 }
 
@@ -546,7 +547,6 @@ void App::update_discord(std::int64_t place_id) {
 // ---------- where the server is ----------
 
 void App::show_server_place() {
-#ifdef _WIN32  // the panel over Roblox is Windows only (platform::Overlay)
     std::string address;
     {
         std::lock_guard lock(mutex_);
@@ -558,7 +558,6 @@ void App::show_server_place() {
         const auto place = answer ? launch::server_place(answer.value()) : std::string();
         if (!place.empty()) server_note_.show({{"Server: " + place, -1, false}}, 10);
     });
-#endif
 }
 
 // ---------- mods ----------
@@ -722,11 +721,9 @@ void App::fill_feature_views(shell::SettingsView& v) {
     v.favorites = &favorites_;
     v.game_icons = &game_icons_;
 
-#ifdef _WIN32
-    v.parties_supported = true;
-#else
-    v.parties_supported = false;
-#endif
+    if (!screen_allowed_)
+        v.party_note = "To show your health, Nexus needs one Mac permission: System Settings, Privacy & Security, Screen & System "
+                       "Audio Recording (Screen Recording on older Macs), then turn on Nexus and open Nexus again.";
     if (party_) {
         auto pv = party_->view();
         v.party_code = party_->code();

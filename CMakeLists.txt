@@ -109,10 +109,15 @@ elseif(APPLE)
   target_link_libraries(imgui PUBLIC "-framework Cocoa" "-framework Metal" "-framework MetalKit" "-framework QuartzCore"
     "-framework GameController" "-framework Carbon")
 
-  add_library(nexus_platform_mac src/platform/mac/client_host_mac.mm src/platform/mac/os_mac.mm src/platform/mac/input_mac.mm)
+  add_library(nexus_platform_mac src/platform/mac/client_host_mac.mm src/platform/mac/os_mac.mm src/platform/mac/input_mac.mm
+    src/platform/mac/party_mac.mm)
   target_compile_options(nexus_platform_mac PRIVATE ${objc_arc})
-  target_link_libraries(nexus_platform_mac PUBLIC nexus_core "-framework AppKit" "-framework ApplicationServices"
-    "-framework CoreServices" "-framework ImageIO" "-framework UniformTypeIdentifiers" "-framework Carbon")
+  # Vision: the Mac's own text recognition, which parties read health with; nexus_features: the party module's plain logic,
+  # which reads the health bar's pixels. ScreenCaptureKit takes the screen's picture from macOS 14; macOS 11 has none, so
+  # it's linked weak.
+  target_link_libraries(nexus_platform_mac PUBLIC nexus_core nexus_features "-framework AppKit" "-framework ApplicationServices"
+    "-framework CoreServices" "-framework ImageIO" "-framework UniformTypeIdentifiers" "-framework Carbon" "-framework Vision")
+  target_link_options(nexus_platform_mac PUBLIC "SHELL:-weak_framework ScreenCaptureKit")
   nexus_warnings(nexus_platform_mac)
 
   # Nexus.icns from packaging/mac/nexus-1024.png, made with the build Mac's own sips and iconutil.

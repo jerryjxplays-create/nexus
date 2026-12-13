@@ -115,7 +115,7 @@ struct SettingsView {
     bool macro_note_error = false;
 
     // Party
-    bool parties_supported = true;
+    std::string party_note;  // a Mac permission parties need
     std::string party_code;  // empty when not in a party
     std::string party_status;
     bool party_status_error = false;

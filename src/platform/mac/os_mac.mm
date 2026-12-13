@@ -176,16 +176,6 @@ void open_url(const std::string& url) {
     }
 }
 
-// shortcut: parties are Windows only; a Mac needs a WebSocket (NSURLSessionWebSocketTask), Vision text recognition and a panel.
-core::Result<std::unique_ptr<WebSocket>> connect_websocket(const std::string&, int, const std::string&, const std::string&) {
-    return core::Error{"unsupported", "Parties work on Windows for now."};
-}
-std::optional<std::string> read_roblox_hud() { return std::nullopt; }
-struct Overlay::Impl {};
-Overlay::Overlay(Where) {}
-Overlay::~Overlay() = default;
-void Overlay::show(std::vector<OverlayRow>, int) {}
-
 void edit_text(const fs::path& p) {
     @autoreleasepool {
         NSWorkspace* ws = NSWorkspace.sharedWorkspace;

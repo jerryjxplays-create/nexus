@@ -396,6 +396,7 @@ void close_program(int pid) {
 }
 
 bool macros_allowed() { return true; }
+bool screen_allowed() { return true; }
 
 // ---------- Discord ----------
 
