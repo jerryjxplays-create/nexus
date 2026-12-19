@@ -846,10 +846,10 @@ void App::fill_feature_views(shell::SettingsView& v) {
 
 // ---------- keeping Nexus up to date ----------
 
-void App::check_for_update() {
+void App::check_for_update(bool reopened) {
     const auto self = platform::program_to_update();
     if (!self || std::string(NEXUS_REPO).empty()) return;  // NEXUS_REPO: CMakeLists.txt
-    background([exe = *self] {
+    background([this, exe = *self, reopened] {
         std::error_code ec;
         fs::remove(fs::path(exe) += ".old", ec);  // what the last update replaced; it stays if that one's still open
         const auto answer = platform::https_get("api.github.com", "/repos/" NEXUS_REPO "/releases/tags/latest");
@@ -859,7 +859,14 @@ void App::check_for_update() {
         const auto program = platform::https_get("github.com", "/" NEXUS_REPO "/releases/latest/download/nexus.exe");
         if (!program || std::int64_t(program.value().size()) != latest->exe_size || !program.value().starts_with("MZ"))
             return;  // cut short, or not a program
-        (void)update::replace_program(exe, program.value());  // if it fails, this version stays and tries again next start
+        if (!update::replace_program(exe, program.value())) return;  // this version stays and tries again next start
+        if (reopened) return;  // once per open: a build that never matches its release can't keep reopening
+        // The new one opens now (main.cpp), unless that would cut something short: then it opens next time.
+        on_ui([this, exe] {
+            if (busy_ || unlock_busy_ || party_ || (screen_ != Screen::Home && screen_ != Screen::Unlock)) return;
+            reopen_ = exe;
+            window_.quit();
+        });
     });
 }
 

@@ -291,6 +291,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
     ImGui_ImplWin32_Init(hwnd);
     ImGui_ImplDX11_Init(g_device, g_context);
 
+    std::filesystem::path reopen;
     {
         nexus::app::App app(window, first_argument());
         g_app = &app;
@@ -321,6 +322,13 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
             --frames_left;
         }
         g_app = nullptr;
+        reopen = app.reopen();
+    }
+    // Nexus updated itself: the new one opens once the app has let its files go, while this window is still in front
+    // (so the new one opens in front too).
+    if (!reopen.empty()) {
+        AllowSetForegroundWindow(ASFW_ANY);
+        ShellExecuteW(nullptr, nullptr, reopen.c_str(), L"--reopened", nullptr, SW_SHOWNORMAL);
     }
 
     ImGui_ImplDX11_Shutdown();

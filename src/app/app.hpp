@@ -41,7 +41,7 @@ struct Size {
 // Everything here runs on the UI thread; workers hand results back through on_ui().
 class App {
 public:
-    App(WindowHost& window, std::string link);  // link: the Play link Nexus was opened with, "--settings", or empty
+    App(WindowHost& window, std::string link);  // link: a Play link, "--settings", "--reopened" (by an update) or empty
     ~App();
     App(const App&) = delete;
     App& operator=(const App&) = delete;
@@ -51,6 +51,7 @@ public:
     void open_link(std::string link);                     // a Play button while Nexus is open (how macOS sends links)
     bool busy() const { return busy_; }                   // mid-launch: closing waits
     bool animating() const { return busy_ || preview_; }  // draw every frame, not only on input
+    const std::filesystem::path& reopen() const { return reopen_; }  // Nexus updated itself: open this once it's closed
     Size min_size() const;                                // smallest window for the screen showing, in points
 
 private:
@@ -100,7 +101,7 @@ private:
     shell::LaunchView launch_view();
 
     // ---- features (features.cpp)
-    void check_for_update();  // on Windows, the nexus.exe that's open keeps itself up to date, wherever it is
+    void check_for_update(bool reopened);  // on Windows, the nexus.exe that's open keeps itself up to date, wherever it is
     void load_account();
     void connect_account(const std::string& username);
     void fetch_account_details();
@@ -145,6 +146,7 @@ private:
     std::string server_;  // the address of the game server Roblox connected to last
     platform::Overlay server_note_{platform::Overlay::Where::BottomLeft};
     Status status_;
+    std::filesystem::path reopen_;  // check_for_update: the new nexus.exe, in place and nothing to cut short
 
     Screen screen_ = Screen::Home;
     Screen came_from_ = Screen::Home;  // where Close and Cancel on the starting screen go back to

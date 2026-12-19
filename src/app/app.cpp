@@ -130,7 +130,7 @@ App::App(WindowHost& window, std::string link) : window_(window), data_(platform
         window_.post(Msg::Server);
     });
 
-    check_for_update();
+    check_for_update(link == "--reopened");
     load_settings();
     apply_theme();
     // The logo, at the pixel size the starting screen draws it (the home screen's smaller one shrinks it a little).
