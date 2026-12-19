@@ -31,6 +31,19 @@ fs::path find_log(const fs::path& dir, fs::file_time_type since) {
     return best;
 }
 
+// The update channel Roblox put this player on, "" for the everyday one. Some players get test builds early, so
+// Roblox's own update check asks for its channel's version.
+std::string roblox_channel() {
+    wchar_t buf[128];
+    DWORD size = sizeof buf;
+    if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\ROBLOX Corporation\\Environments\\RobloxPlayer\\Channel", L"www.roblox.com",
+                     RRF_RT_REG_SZ, nullptr, buf, &size) != ERROR_SUCCESS)
+        return {};
+    auto channel = win32::narrow(buf);
+    const bool fits_a_url = std::ranges::all_of(channel, [](unsigned char c) { return std::isalnum(c) || c == '-' || c == '_'; });
+    return fits_a_url ? channel : std::string{};
+}
+
 }  // namespace
 
 Win32ClientHost::Win32ClientHost() : local_roblox_(win32::env_path(L"LOCALAPPDATA") / "Roblox") {}
@@ -47,7 +60,11 @@ core::Result<std::string> Win32ClientHost::installed_version() {
 }
 
 core::Result<std::string> Win32ClientHost::latest_version() {
-    auto body = https_get("clientsettingscdn.roblox.com", "/v2/client-version/WindowsPlayer");
+    // Ask what Roblox's own update check asks. A channel Roblox won't answer about (like "production") falls back to the everyday version.
+    const auto channel = roblox_channel();
+    const std::string everyday = "/v2/client-version/WindowsPlayer";
+    auto body = https_get("clientsettingscdn.roblox.com", channel.empty() ? everyday : everyday + "/channel/" + channel);
+    if (!body && !channel.empty()) body = https_get("clientsettingscdn.roblox.com", everyday);
     if (!body) return body.error();
     const std::string key = "\"clientVersionUpload\":\"";
     const auto start = body.value().find(key);
@@ -60,10 +77,13 @@ core::Result<std::string> Win32ClientHost::latest_version() {
     return version;
 }
 
-core::Result<void> Win32ClientHost::install(const std::string& version) {
+core::Result<void> Win32ClientHost::install(const std::string&) {
     if (client_dir().empty()) return core::Error{"not_installed", "Roblox isn't installed yet. Get it from roblox.com, then try again"};
-    // shortcut: no own package installer yet (M2); Roblox's own launcher still does updates.
-    return core::Error{"update_needed", "Roblox " + version + " is out and Nexus can't install updates yet"};
+    // Roblox checks for updates each time it starts and installs them with its own RobloxPlayerInstaller.exe, as when
+    // roblox.com's Play button starts it.
+    // shortcut: the game that brings an update likely runs without this launch's FastFlags (they went into the old
+    // folder); run Roblox's installer before starting it if players miss them.
+    return {};
 }
 
 core::Result<std::optional<std::string>> Win32ClientHost::read_settings() {
