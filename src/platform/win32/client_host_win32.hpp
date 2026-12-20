@@ -8,7 +8,7 @@
 
 namespace nexus::platform {
 
-// The newest Roblox client installed by Roblox or by another launcher under %LOCALAPPDATA%.
+// The Roblox client Roblox's installer put in place, else the newest one installed by Roblox or another launcher.
 class Win32ClientHost final : public ClientHost {
 public:
     Win32ClientHost();
@@ -22,11 +22,12 @@ public:
     core::Result<int> start(const std::string& link, bool high_priority) override;
     core::Result<void> follow(int pid, const std::function<void(const std::string&)>& on_log_line) override;
 
-    // Newest Versions\version-* folder holding RobloxPlayerBeta.exe; empty when none.
+    // The Versions\version-* folder Roblox runs from; empty when none.
     std::filesystem::path client_dir() const;
 
 private:
     std::filesystem::path local_roblox_;
+    std::filesystem::path settings_dir_;  // where read_settings found the FastFlags file
     void* process_ = nullptr;  // HANDLE of the started client
     std::filesystem::file_time_type started_at_{};
 };

@@ -52,7 +52,19 @@ Win32ClientHost::~Win32ClientHost() {
     if (process_) CloseHandle(process_);
 }
 
-fs::path Win32ClientHost::client_dir() const { return win32::newest_version_dir(L"RobloxPlayerBeta.exe"); }
+// Roblox runs the version its update check asks for, and its installer records that client once it's in place. Started
+// from another version folder, Roblox switches to the recorded one, leaving behind the FastFlags put in the first (as
+// when it moves a player between test and everyday versions). Without a record, the newest folder.
+fs::path Win32ClientHost::client_dir() const {
+    wchar_t exe[MAX_PATH];
+    DWORD size = sizeof exe;
+    std::error_code ec;
+    if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\ROBLOX Corporation\\Environments\\roblox-player", L"clientExe", RRF_RT_REG_SZ,
+                     nullptr, exe, &size) == ERROR_SUCCESS &&
+        lstrcmpiW(fs::path(exe).filename().c_str(), L"RobloxPlayerBeta.exe") == 0 && fs::is_regular_file(exe, ec))
+        return fs::path(exe).parent_path();
+    return win32::newest_version_dir(L"RobloxPlayerBeta.exe");
+}
 
 core::Result<std::string> Win32ClientHost::installed_version() {
     const auto dir = client_dir();
@@ -81,15 +93,17 @@ core::Result<void> Win32ClientHost::install(const std::string&) {
     if (client_dir().empty()) return core::Error{"not_installed", "Roblox isn't installed yet. Get it from roblox.com, then try again"};
     // Roblox checks for updates each time it starts and installs them with its own RobloxPlayerInstaller.exe, as when
     // roblox.com's Play button starts it.
-    // shortcut: the game that brings an update likely runs without this launch's FastFlags (they went into the old
-    // folder); run Roblox's installer before starting it if players miss them.
+    // shortcut: when Roblox updates or switches versions as it starts, that game runs without this launch's FastFlags
+    // (they went into the folder Nexus started); run Roblox's installer first if players miss them.
     return {};
 }
 
 core::Result<std::optional<std::string>> Win32ClientHost::read_settings() {
-    const auto dir = client_dir();
-    if (dir.empty()) return core::Error{"not_installed", "Roblox isn't installed"};
-    const auto path = dir / "ClientSettings" / "ClientAppSettings.json";
+    // Writes until the next read go here too: Roblox may put another version in place mid-game, and putting the file
+    // back there would leave this launch's FastFlags behind in this folder.
+    settings_dir_ = client_dir();
+    if (settings_dir_.empty()) return core::Error{"not_installed", "Roblox isn't installed"};
+    const auto path = settings_dir_ / "ClientSettings" / "ClientAppSettings.json";
     std::error_code ec;
     if (!fs::exists(path, ec)) return std::optional<std::string>{};
     std::ifstream in(path, std::ios::binary);
@@ -98,7 +112,7 @@ core::Result<std::optional<std::string>> Win32ClientHost::read_settings() {
 }
 
 core::Result<void> Win32ClientHost::write_settings(const std::optional<std::string>& contents) {
-    const auto dir = client_dir();
+    const auto dir = settings_dir_.empty() ? client_dir() : settings_dir_;
     if (dir.empty()) return core::Error{"not_installed", "Roblox isn't installed"};
     const auto path = dir / "ClientSettings" / "ClientAppSettings.json";
     std::error_code ec;
